@@ -231,6 +231,7 @@ function pickNodeSummary(node) {
         storageKey: node.metadata?.storageKey,
         content: typeof node.metadata?.content === "string" ? node.metadata.content.slice(0, 2000) : undefined,
         pluginColor: node.metadata?.pluginColor,
+        locked: Boolean(node.metadata?.locked),
     };
 }
 

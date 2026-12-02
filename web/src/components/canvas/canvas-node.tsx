@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
-import { ChevronRight, Copy, Download, Group, Image as ImageIcon, Music2, Puzzle, RefreshCw, Star, Trash2, Video } from "lucide-react";
+import { ChevronRight, Copy, Download, Group, Image as ImageIcon, Lock, Music2, Puzzle, RefreshCw, Star, Trash2, Video } from "lucide-react";
 
 import { canvasThemes } from "@/lib/canvas-theme";
 import { formatBytes } from "@/lib/image-utils";
@@ -139,6 +139,8 @@ export const CanvasNode = React.memo(function CanvasNode({
     const hasVideoContent = data.type === CanvasNodeType.Video && Boolean(data.metadata?.content);
     const hasAudioContent = data.type === CanvasNodeType.Audio && Boolean(data.metadata?.content);
     const isGroup = data.type === CanvasNodeType.Group;
+    // 几何锁定：只禁用拖动/缩放手柄/删除（UI 侧），内容仍可编辑
+    const isLocked = Boolean(data.metadata?.locked);
     // 生成失败/重试时保留上一次已产出的内容，避免产物在界面上“消失”
     const hasRetainedContent = Boolean(data.metadata?.content) && data.type !== CanvasNodeType.Group && data.type !== CanvasNodeType.Config;
     const [showRetainedError, setShowRetainedError] = useState(false);
@@ -288,6 +290,7 @@ export const CanvasNode = React.memo(function CanvasNode({
     }, [data.id, handleResizeMove, onResizeEnd]);
 
     const handleResizeMouseDown = (event: React.MouseEvent, corner: ResizeCorner) => {
+        if (isLocked) return;
         event.stopPropagation();
         event.preventDefault();
         onResizeStart(data.id);
@@ -317,7 +320,7 @@ export const CanvasNode = React.memo(function CanvasNode({
     return (
         <div
             data-node-id={data.id}
-            className={`node-element group/node absolute flex select-none flex-col transition-shadow duration-200 ${isGroup ? "z-[5]" : isEditingTitle || hovered || isSelected ? "z-[75]" : "z-10"} ${referenceSelectionState === "available" ? "cursor-pointer" : referenceSelectionState ? "cursor-not-allowed" : ""}`}
+            className={`node-element group/node absolute flex select-none flex-col transition-shadow duration-200 ${isGroup ? "z-[5]" : isEditingTitle || hovered || isSelected ? "z-[75]" : "z-10"} ${referenceSelectionState === "available" ? "cursor-pointer" : referenceSelectionState || isLocked ? "cursor-not-allowed" : ""}`}
             style={{
                 transform: `translate(${data.position.x}px, ${data.position.y}px)`,
                 width: data.width,
@@ -466,6 +469,15 @@ export const CanvasNode = React.memo(function CanvasNode({
                         <div className="size-3.5 animate-spin rounded-full border-2" style={{ borderColor: theme.node.stroke, borderTopColor: theme.node.activeStroke }} />
                     </div>
                 ) : null}
+                {isLocked ? (
+                    <div
+                        className="pointer-events-none absolute right-2 z-20 grid size-6 place-items-center rounded-full border shadow-sm"
+                        style={{ top: hasRetainedContent && data.metadata?.status === "loading" ? 42 : 8, background: theme.toolbar.panel, borderColor: theme.node.stroke, color: theme.node.text }}
+                        title={t("canvas.node.lockTitle")}
+                    >
+                        <Lock className="size-3.5" />
+                    </div>
+                ) : null}
                 {showRetainedError ? (
                     <div className="pointer-events-none absolute inset-x-2 bottom-2 z-20 truncate rounded-lg px-2 py-1 text-[10px] text-red-200 shadow-sm" style={{ background: "rgba(127,29,29,.82)" }} title={data.metadata?.errorDetails || t("canvas.node.failed")}>
                         生成失败 · 已保留上次结果
@@ -482,10 +494,10 @@ export const CanvasNode = React.memo(function CanvasNode({
                     </div>
                 ) : null}
 
-                {!referenceSelectionState ? <ResizeHandle corner="top-left" onMouseDown={handleResizeMouseDown} /> : null}
-                {!referenceSelectionState ? <ResizeHandle corner="top-right" onMouseDown={handleResizeMouseDown} /> : null}
-                {!referenceSelectionState ? <ResizeHandle corner="bottom-left" onMouseDown={handleResizeMouseDown} /> : null}
-                {!referenceSelectionState ? <ResizeHandle corner="bottom-right" onMouseDown={handleResizeMouseDown} /> : null}
+                {!referenceSelectionState && !isLocked ? <ResizeHandle corner="top-left" onMouseDown={handleResizeMouseDown} /> : null}
+                {!referenceSelectionState && !isLocked ? <ResizeHandle corner="top-right" onMouseDown={handleResizeMouseDown} /> : null}
+                {!referenceSelectionState && !isLocked ? <ResizeHandle corner="bottom-left" onMouseDown={handleResizeMouseDown} /> : null}
+                {!referenceSelectionState && !isLocked ? <ResizeHandle corner="bottom-right" onMouseDown={handleResizeMouseDown} /> : null}
             </div>
 
             {!referenceSelectionState && !isGroup ? <ConnectionHandleDot side="left" visible={hovered || isSelected || isConnecting} onMouseDown={(event) => onConnectStart(event, data.id, "target")} /> : null}

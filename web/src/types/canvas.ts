@@ -90,6 +90,8 @@ export type CanvasNodeMetadata = {
     videoTaskProvider?: "openai" | "gemini";
     groupId?: string;
     interactive?: boolean; // Plugin node interaction/move state; see CanvasNodeDefinition.interactionToggle.
+    // 锁定几何（位置+尺寸）：只拦 UI 操作，MCP/Agent 写入不受限（见 AGENTS / S09）
+    locked?: boolean;
 };
 
 export type CanvasNodeData = {

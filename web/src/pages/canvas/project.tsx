@@ -272,6 +272,8 @@ function InfiniteCanvasPage() {
         initialSelectedNodes: new Map(),
         movedIds: new Set(),
     });
+    // 锁定节点拖动被拦时提示节流，避免刷屏
+    const lockedHintAtRef = useRef(0);
 
     const config = useConfigStore((state) => state.config);
     const effectiveConfig = useEffectiveConfig();
@@ -1019,7 +1021,12 @@ function InfiniteCanvasPage() {
     const deleteNodes = useCallback(
         (ids: Set<string>) => {
             if (!ids.size) return;
-            const allIds = new Set(ids);
+            // 锁定几何的节点不允许删除；给出可见原因，而不是静默忽略
+            const lockedIds = new Set(nodesRef.current.filter((node) => ids.has(node.id) && node.metadata?.locked).map((node) => node.id));
+            const removeIds = new Set([...ids].filter((id) => !lockedIds.has(id)));
+            if (lockedIds.size) message.warning(t("canvas.node.lockedDeleteHint", { count: lockedIds.size }));
+            if (!removeIds.size) return;
+            const allIds = new Set(removeIds);
             setNodes((prev) => {
                 const next = prev.filter((node) => !allIds.has(node.id));
                 return next.map((node) => {
@@ -1045,7 +1052,7 @@ function InfiniteCanvasPage() {
             setContextMenu((current) => (current?.type === "node" && allIds.has(current.nodeId) ? null : current));
             cleanupCanvasFiles({ projectId, nodes: nodesRef.current.filter((node) => !allIds.has(node.id)), chatSessions });
         },
-        [chatSessions, cleanupCanvasFiles, projectId],
+        [chatSessions, cleanupCanvasFiles, message, projectId, t],
     );
 
     const groupSelection = useCallback(() => {
@@ -1444,6 +1451,17 @@ function InfiniteCanvasPage() {
                 });
             }
         });
+        // 几何锁定只拦 UI：锁定的节点（含组内被锁成员）不加入拖动集合，但仍可选中/查看
+        const lockedDragIds = new Set(currentNodes.filter((node) => dragIds.has(node.id) && node.metadata?.locked).map((node) => node.id));
+        if (lockedDragIds.size) {
+            for (const id of lockedDragIds) dragIds.delete(id);
+            const now = Date.now();
+            if (now - lockedHintAtRef.current > 2000) {
+                lockedHintAtRef.current = now;
+                message.warning(t("canvas.node.lockedDragHint"));
+            }
+        }
+        if (!dragIds.size) return;
         const initialSelectedNodes = new Map(currentNodes.filter((node) => dragIds.has(node.id)).map((node): [string, { x: number; y: number }] => [node.id, { x: node.position.x, y: node.position.y }]));
         dragRef.current = {
             isDraggingNode: true,
@@ -1456,7 +1474,7 @@ function InfiniteCanvasPage() {
         historyPausedRef.current = true;
         nodeDraggingRef.current = true;
         setIsNodeDragging(true);
-    }, []);
+    }, [message, t]);
 
     const finishNodeDrag = useCallback((clientX?: number, clientY?: number) => {
         if (rafRef.current) {
@@ -1874,6 +1892,18 @@ function InfiniteCanvasPage() {
     const handleTitleHover = useCallback((nodeId: string, active: boolean) => {
         setTitleHoverNodeId((current) => (active ? nodeId : current === nodeId ? null : current));
     }, []);
+
+    // 逐节点几何锁：只改 metadata，UI 拦拖动/缩放/删除；MCP 写入不受影响
+    const toggleNodeLock = useCallback(
+        (nodeId: string) => {
+            const node = nodesRef.current.find((item) => item.id === nodeId);
+            if (!node) return;
+            const nextLocked = !node.metadata?.locked;
+            setNodes((prev) => prev.map((item) => (item.id === nodeId ? { ...item, metadata: { ...item.metadata, locked: nextLocked } } : item)));
+            message.success(t(nextLocked ? "canvas.node.lockedHint" : "canvas.node.unlockedHint"));
+        },
+        [message, t],
+    );
 
     const toggleBatchExpanded = useCallback((nodeId: string) => {
         setExpandedBatchNodeIds((current) => {
@@ -3949,6 +3979,15 @@ function InfiniteCanvasPage() {
                         canCaptureVideoFrame={contextMenuNode?.type === CanvasNodeType.Video && Boolean(contextMenuNode.metadata?.content)}
                         canGroup={contextMenu.type === "node" && canGroupSelection}
                         canUngroup={contextMenu.type === "node" && canUngroupSelection}
+                        locked={contextMenu.type === "node" ? Boolean(contextMenuNode?.metadata?.locked) : false}
+                        onToggleLock={
+                            contextMenu.type === "node"
+                                ? () => {
+                                      toggleNodeLock(contextMenu.nodeId);
+                                      setContextMenu(null);
+                                  }
+                                : undefined
+                        }
                         onSendToAgent={contextMenu.type === "node" ? () => sendNodeToAgent(contextMenu.nodeId) : undefined}
                         onClose={() => setContextMenu(null)}
                         onCaptureVideoFrame={(position) => {

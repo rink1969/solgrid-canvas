@@ -148,6 +148,14 @@ try {
     });
     check("apply_ops 生效", !applied.isError && applied.data.rev > state.data.project.rev, JSON.stringify(applied.data));
 
+    // 逐节点几何锁：get_state 透出 locked；锁只拦 UI，MCP 写入照常
+    const lockApplied = await call("canvas_apply_ops", { projectId: "mcpproj", expectRev: applied.data.rev, ops: [{ type: "update_node", id: "anchor", patch: { metadata: { locked: true } } }] });
+    check("锁定字段可写入", !lockApplied.isError, JSON.stringify(lockApplied.data).slice(0, 160));
+    const lockedState = await call("canvas_get_state", { projectId: "mcpproj" });
+    check("get_state 透出 locked", lockedState.data.nodes.find((node) => node.id === "anchor")?.locked === true, JSON.stringify(lockedState.data.nodes.find((node) => node.id === "anchor")));
+    const movedLocked = await call("canvas_apply_ops", { projectId: "mcpproj", expectRev: lockedState.data.project.rev, ops: [{ type: "place_nodes", placements: [{ id: "anchor", x: 50, y: 60 }] }] });
+    check("锁定节点 MCP 仍可改几何", !movedLocked.isError, JSON.stringify(movedLocked.data).slice(0, 160));
+
     fs.mkdirSync(path.join(HOME, "inbox"), { recursive: true });
     const beforeText = await call("canvas_get_state", { projectId: "mcpproj" });
     const addText = await call("canvas_apply_ops", {
