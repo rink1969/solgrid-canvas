@@ -114,7 +114,9 @@ export function Minimap({ nodes, viewport, viewportSize, onViewportChange }: { n
             >
                 {nodes.map((node) => {
                     const pos = toMinimap(node.position.x, node.position.y);
-                    const color = getNodeDefinition(node.type)?.minimapColor || theme.node.muted;
+                    // 生成中/失败的节点在小地图上用状态色标出来，方便快速定位
+                    const status = node.metadata?.status;
+                    const color = status === "error" ? "#ef4444" : status === "loading" ? "#f59e0b" : getNodeDefinition(node.type)?.minimapColor || theme.node.muted;
                     return (
                         <div
                             key={node.id}
