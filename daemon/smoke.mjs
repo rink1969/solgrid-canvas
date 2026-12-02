@@ -142,6 +142,21 @@ try {
     check("绝对定位坐标取整", placedPosition.x === 12 && placedPosition.y === -20, JSON.stringify(placedPosition));
     check("set_viewport 写回 meta.viewport", afterPlace.json.project.viewport?.k === 0.8, JSON.stringify(afterPlace.json.project.viewport));
 
+    // 组框跟随成员：成员移动后组框按 24/52 内边距重算
+    const groupSetup = await api("POST", "/api/projects/smoke1/ops", { ops: [
+        { type: "add_node", node: { id: "grp", type: "group", title: "组", position: { x: 0, y: 0 }, width: 100, height: 100, metadata: {} } },
+        { type: "update_node", id: "n1", patch: { metadata: { groupId: "grp" } } },
+        { type: "place_nodes", placements: [{ id: "n1", x: 200, y: 300 }] },
+    ] });
+    const groupProject = await api("GET", "/api/projects/smoke1");
+    const groupNode = groupProject.json?.project?.nodes?.find((node) => node.id === "grp");
+    const memberNode = groupProject.json?.project?.nodes?.find((node) => node.id === "n1");
+    check(
+        "成员移动后组框自动重算",
+        groupSetup.status === 200 && groupNode && memberNode && groupNode.position.x === memberNode.position.x - 24 && groupNode.position.y === memberNode.position.y - 52 && groupNode.width === memberNode.width + 48 && groupNode.height === memberNode.height + 76,
+        JSON.stringify({ groupNode, member: memberNode?.position }),
+    );
+
     // ---- 资产：上传 / 去重 / 读取 / Range ----
     const png = Buffer.from("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000a49444154789c63600000020001e621bc330000000049454e44ae426082", "hex");
     const uploadAsset = async (buffer, mime) => {

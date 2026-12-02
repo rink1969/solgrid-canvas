@@ -153,6 +153,33 @@ function applyGeneratedVideo(item: CanvasNodeData, video: UploadedFile, extra: C
 
 // 用函数而不是内联比较，避免 TypeScript 在提前 return 后把 mode 收窄成 text|audio
 // daemon 是生成结果的唯一写入方：用它返回的文档覆盖"生成中/新产出"的节点，其余本地编辑保留
+function refitGroupsLocal(nodes: CanvasNodeData[], groupIds: Iterable<string>): CanvasNodeData[] {
+    const ids = groupIds instanceof Set ? groupIds : new Set(groupIds);
+    if (!ids.size) return nodes;
+    let next = nodes;
+    for (const groupId of ids) {
+        const index = next.findIndex((node) => node.id === groupId);
+        if (index < 0) continue;
+        const group = next[index];
+        if (group.type !== CanvasNodeType.Group || group.metadata?.locked) continue;
+        const members = next.filter((node) => node.type !== CanvasNodeType.Group && node.metadata?.groupId === groupId);
+        if (!members.length) continue;
+        const rect = getGroupWrapRect(members);
+        if (next === nodes) next = [...nodes];
+        next[index] = { ...group, position: { x: rect.x, y: rect.y }, width: rect.width, height: rect.height };
+    }
+    return next;
+}
+
+function collectGroupIds(nodes: CanvasNodeData[], changedNodeIds: Set<string>): Set<string> {
+    const groupIds = new Set<string>();
+    for (const node of nodes) {
+        if (!changedNodeIds.has(node.id)) continue;
+        if (node.type !== CanvasNodeType.Group && node.metadata?.groupId) groupIds.add(node.metadata.groupId);
+    }
+    return groupIds;
+}
+
 function mergeGeneratedNodes(previous: CanvasNodeData[], fresh: CanvasNodeData[]) {
     const previousById = new Map(previous.map((node) => [node.id, node]));
     const freshIds = new Set(fresh.map((node) => node.id));
@@ -1080,12 +1107,14 @@ function InfiniteCanvasPage() {
             const removedNodes = nodesRef.current.filter((node) => allIds.has(node.id));
             const removedEdges = connectionsRef.current.filter((edge) => allIds.has(edge.fromNodeId) || allIds.has(edge.toNodeId));
             setNodes((prev) => {
+                const removedGroupIds = new Set(prev.filter((node) => allIds.has(node.id)).map((node) => node.metadata?.groupId).filter((groupId): groupId is string => Boolean(groupId)));
                 const next = prev.filter((node) => !allIds.has(node.id));
-                return next.map((node) => {
+                const cleaned = next.map((node) => {
                     const groupId = node.metadata?.groupId;
                     if (groupId && allIds.has(groupId)) return { ...node, metadata: { ...node.metadata, groupId: undefined } };
                     return node;
                 });
+                return refitGroupsLocal(cleaned, removedGroupIds);
             });
             setConnections((prev) => prev.filter((conn) => !allIds.has(conn.fromNodeId) && !allIds.has(conn.toNodeId)));
             setSelectedNodeIds(new Set());
@@ -1592,13 +1621,17 @@ function InfiniteCanvasPage() {
                     return initial ? { ...node, position: { x: initial.x + dx, y: initial.y + dy } } : node;
                 });
                 const targetGroup = findGroupDropTarget(movedIds, moved);
-                if (targetGroup) return snapNodesIntoGroup(movedIds, moved, targetGroup);
-                return moved.map((node) => {
+                if (targetGroup) {
+                    const snapped = snapNodesIntoGroup(movedIds, moved, targetGroup);
+                    return refitGroupsLocal(snapped, collectGroupIds(snapped, movedIds));
+                }
+                const dropped = moved.map((node) => {
                     if (!movedIds.has(node.id) || node.type === CanvasNodeType.Group) return node;
                     const groupId = findContainingGroupId(node, moved);
                     if (node.metadata?.groupId === groupId) return node;
                     return { ...node, metadata: { ...node.metadata, groupId } };
                 });
+                return refitGroupsLocal(dropped, collectGroupIds(dropped, movedIds));
             });
         }
 
@@ -1972,7 +2005,11 @@ function InfiniteCanvasPage() {
     const handleNodeResizeStart = useCallback(() => {
         setIsNodeResizing(true);
     }, []);
-    const handleNodeResizeEnd = useCallback(() => setIsNodeResizing(false), []);
+    const handleNodeResizeEnd = useCallback((nodeId?: string) => {
+        setIsNodeResizing(false);
+        if (!nodeId) return;
+        setNodes((prev) => refitGroupsLocal(prev, collectGroupIds(prev, new Set([nodeId]))));
+    }, []);
 
     const toggleNodeFreeResize = useCallback((nodeId: string) => {
         setNodes((prev) =>

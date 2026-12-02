@@ -10,6 +10,35 @@ function assertKeys(object, allowed, label) {
     throw Object.assign(new Error(`${label} 含未知字段：${unknown.join(", ")}（几何用 position:{x,y}/width/height，改标题用顶层 title）`), { code: "invalid_op" });
 }
 
+const GROUP_PADDING = 24;
+const GROUP_TOP_PADDING = 52;
+
+// 成员几何变化后重算组框：x/y 分别留 24 / 52 内边距；锁定的组不自动改
+function refitGroups(nodes, touchedIds) {
+    const groupIds = new Set();
+    for (const id of touchedIds) {
+        const node = nodes.get(id);
+        if (node && node.type !== "group" && node.metadata?.groupId) groupIds.add(node.metadata.groupId);
+    }
+    for (const groupId of groupIds) {
+        const group = nodes.get(groupId);
+        if (!group || group.type !== "group" || group.metadata?.locked) continue;
+        const members = [...nodes.values()].filter((node) => node.type !== "group" && node.metadata?.groupId === groupId);
+        if (!members.length) continue;
+        const left = Math.min(...members.map((node) => node.position.x));
+        const top = Math.min(...members.map((node) => node.position.y));
+        const right = Math.max(...members.map((node) => node.position.x + node.width));
+        const bottom = Math.max(...members.map((node) => node.position.y + node.height));
+        nodes.set(groupId, {
+            ...group,
+            position: { x: Math.round(left - GROUP_PADDING), y: Math.round(top - GROUP_TOP_PADDING) },
+            width: Math.round(right - left + GROUP_PADDING * 2),
+            height: Math.round(bottom - top + GROUP_TOP_PADDING + GROUP_PADDING),
+        });
+    }
+    return nodes;
+}
+
 function normalizeViewport(viewport) {
     ensure(viewport && typeof viewport === "object", "viewport 必须是 {x,y,k}");
     const next = {
@@ -134,6 +163,7 @@ export function applyOps(store, projectId, ops) {
     const nodes = new Map(project.nodes.map((node) => [node.id, node]));
     let connections = [...project.connections];
     const meta = {};
+    const touchedIds = new Set();
 
     for (const op of ops) {
         ensure(op && typeof op === "object" && typeof op.type === "string", "op 缺少 type");
@@ -143,6 +173,7 @@ export function applyOps(store, projectId, ops) {
                 ensure(!nodes.has(op.node.id), `add_node 节点 id 已存在：${op.node.id}`);
                 assertKeys(op.node, NODE_ADD_KEYS, "add_node.node");
                 nodes.set(op.node.id, normalizeAddedNode(op.node));
+                touchedIds.add(op.node.id);
                 break;
             }
             case "update_node": {
@@ -154,11 +185,17 @@ export function applyOps(store, projectId, ops) {
                     throw Object.assign(new Error("改节点标题请用顶层 patch.title，不要写 metadata.title（update_meta 改的是画布标题）"), { code: "invalid_op" });
                 }
                 const patch = normalizeGeometry(op.patch || {}, current);
-                nodes.set(op.id, { ...current, ...patch, metadata: { ...current.metadata, ...(patch.metadata || {}) } });
+                const nextNode = { ...current, ...patch, metadata: { ...current.metadata, ...(patch.metadata || {}) } };
+                nodes.set(op.id, nextNode);
+                if (nextNode.type !== "group") touchedIds.add(op.id);
                 break;
             }
             case "remove_nodes": {
-                for (const id of op.ids || []) nodes.delete(id);
+                for (const id of op.ids || []) {
+                    const removed = nodes.get(id);
+                    if (removed?.type !== "group" && removed?.metadata?.groupId) touchedIds.add(id);
+                    nodes.delete(id);
+                }
                 connections = connections.filter((edge) => !(op.ids || []).includes(edge.fromNodeId) && !(op.ids || []).includes(edge.toNodeId));
                 break;
             }
@@ -193,7 +230,9 @@ export function applyOps(store, projectId, ops) {
                 for (const id of op.ids || []) {
                     const current = nodes.get(id);
                     if (!current) continue;
-                    nodes.set(id, { ...current, position: { x: Math.round(current.position.x + dx), y: Math.round(current.position.y + dy) } });
+                    const moved = { ...current, position: { x: Math.round(current.position.x + dx), y: Math.round(current.position.y + dy) } };
+                    nodes.set(id, moved);
+                    if (current.type !== "group") touchedIds.add(id);
                 }
                 break;
             }
@@ -210,6 +249,7 @@ export function applyOps(store, projectId, ops) {
                             y: Math.round(toFiniteNumber(item.y, "placements.y")),
                         },
                     });
+                    if (current.type !== "group") touchedIds.add(item.id);
                 }
                 break;
             }
@@ -218,6 +258,8 @@ export function applyOps(store, projectId, ops) {
         }
     }
 
+    // 成员变化后同步组框（锁定的组跳过）
+    if (touchedIds.size) refitGroups(nodes, touchedIds);
     const saved = store.saveProject(projectId, { ...project, ...meta, nodes: [...nodes.values()], connections });
     return { rev: saved.rev, nodes: nodes.size, connections: connections.length };
 }
