@@ -245,6 +245,7 @@ export default {
         miniMapOpen: "打开小地图",
         miniMapClose: "关闭小地图",
         resetView: "重置视图",
+        fitAll: "适配全部",
         zoom: "放大/缩小画布",
         agentConnected: "本地 Agent 已连接",
         agentConnecting: "本地 Agent {{activity}}",

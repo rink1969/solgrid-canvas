@@ -1309,6 +1309,21 @@ function InfiniteCanvasPage() {
         setContextMenu(null);
     }, [size.height, size.width]);
 
+    // 适配全部：把所有节点装进当前视口
+    const fitAllNodes = useCallback(() => {
+        const list = nodesRef.current;
+        if (!list.length) return;
+        const left = Math.min(...list.map((node) => node.position.x));
+        const top = Math.min(...list.map((node) => node.position.y));
+        const right = Math.max(...list.map((node) => node.position.x + node.width));
+        const bottom = Math.max(...list.map((node) => node.position.y + node.height));
+        const padding = 80;
+        const width = Math.max(1, right - left + padding * 2);
+        const height = Math.max(1, bottom - top + padding * 2);
+        const k = Math.max(0.05, Math.min(2, Math.min(size.width / width, size.height / height)));
+        setViewport({ k, x: size.width / 2 - ((left + right) / 2) * k, y: size.height / 2 - ((top + bottom) / 2) * k });
+    }, [size.height, size.width]);
+
     const focusNode = useCallback(
         (nodeId: string) => {
             const node = nodesRef.current.find((item) => item.id === nodeId);
@@ -4081,7 +4096,8 @@ function InfiniteCanvasPage() {
                 <ApprovalCenter projectId={projectId} />
 
 
-                <CanvasZoomControls scale={viewport.k} onScaleChange={setZoomScale} onReset={resetViewport} isMiniMapOpen={isMiniMapOpen} onToggleMiniMap={() => setIsMiniMapOpen((value) => !value)} />
+                <CanvasZoomControls scale={viewport.k} onScaleChange={setZoomScale} onReset={resetViewport}
+                    onFitAll={fitAllNodes} isMiniMapOpen={isMiniMapOpen} onToggleMiniMap={() => setIsMiniMapOpen((value) => !value)} />
 
                 {contextMenu ? (
                     <CanvasNodeContextMenu

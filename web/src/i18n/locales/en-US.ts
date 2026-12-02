@@ -245,6 +245,7 @@ export default {
         miniMapOpen: "Open minimap",
         miniMapClose: "Close minimap",
         resetView: "Reset view",
+        fitAll: "Fit all",
         zoom: "Zoom canvas",
         agentConnected: "Local Agent connected",
         agentConnecting: "Local Agent {{activity}}",
