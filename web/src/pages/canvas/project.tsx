@@ -319,6 +319,10 @@ function InfiniteCanvasPage() {
     const toggleBrowseMode = useCallback(() => setBrowseMode((current) => !current), []);
     const [historyOpen, setHistoryOpen] = useState(false);
     const [searchOpen, setSearchOpen] = useState(false);
+    // Agent/daemon 远端改动：高亮受影响节点 5 秒，并在侧栏保留最近 20 条
+    const [remoteHighlightIds, setRemoteHighlightIds] = useState<Set<string>>(new Set());
+    const remoteHighlightTimerRef = useRef<number | null>(null);
+    const [remoteChanges, setRemoteChanges] = useState<Array<{ id: string; at: string; origin: string; count: number; nodeIds: string[] }>>([]);
     useEffect(() => {
         browseModeRef.current = browseMode;
         if (!browseMode) return;
@@ -554,6 +558,21 @@ function InfiniteCanvasPage() {
         setActiveChatId(null);
     }, [projectId]);
 
+    useEffect(() => {
+        const handler = (event: Event) => {
+            const detail = (event as CustomEvent<{ id: string; rev?: number; origin: string; nodeIds: string[] }>).detail;
+            if (!detail || detail.id !== projectId) return;
+            const ids = (detail.nodeIds || []).slice(0, 500);
+            if (!ids.length) return;
+            if (detail.origin !== "agent" && detail.origin !== "daemon") return;
+            setRemoteHighlightIds(new Set(ids));
+            if (remoteHighlightTimerRef.current) window.clearTimeout(remoteHighlightTimerRef.current);
+            remoteHighlightTimerRef.current = window.setTimeout(() => setRemoteHighlightIds(new Set()), 5000);
+            setRemoteChanges((prev) => [{ id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, at: new Date().toISOString(), origin: detail.origin, count: ids.length, nodeIds: ids }, ...prev].slice(0, 20));
+        };
+        window.addEventListener("canvas:remote.ops", handler);
+        return () => window.removeEventListener("canvas:remote.ops", handler);
+    }, [projectId]);
     useEffect(() => {
         if (!hydrated) return;
         let canceled = false;
@@ -3833,7 +3852,7 @@ function InfiniteCanvasPage() {
 
     return (
         <main className="flex h-full min-h-0 overflow-hidden" style={{ background: theme.canvas.background, color: theme.node.text }}>
-            <CanvasSidePanel nodes={nodes} selectedNodeIds={selectedNodeIds} onFocusNode={focusNode} onPreviewNode={setPreviewNodeId} onHoverNode={setHoverPreviewNodeId} onInsertAsset={handleAssetInsert} />
+            <CanvasSidePanel recentChanges={remoteChanges} nodes={nodes} selectedNodeIds={selectedNodeIds} onFocusNode={focusNode} onPreviewNode={setPreviewNodeId} onHoverNode={setHoverPreviewNodeId} onInsertAsset={handleAssetInsert} />
             <section className="relative min-w-0 flex-1 overflow-hidden">
                 <CanvasTopBar
                     title={currentProject?.title || t("canvas.projectPage.untitledCanvas")}
@@ -3930,6 +3949,7 @@ function InfiniteCanvasPage() {
                             batchExpanded={expandedBatchNodeIds.has(node.id)}
                             showImageInfo={showImageInfo}
                             showNodeLabels={showNodeLabels}
+                            remoteHighlighted={remoteHighlightIds.has(node.id)}
                     showNodeLabels={showNodeLabels}
                             mentionReferences={mentionReferencesByNodeId.get(node.id) || EMPTY_REFERENCES}
                             pluginHost={pluginHost}
@@ -4052,6 +4072,15 @@ function InfiniteCanvasPage() {
                     />
                 ) : null}
 
+                {remoteHighlightIds.size && remoteChanges[0] ? (
+                    <div className="pointer-events-auto absolute left-1/2 top-4 z-[70] flex -translate-x-1/2 items-center gap-2 rounded-full border px-3 py-1.5 text-xs shadow-lg backdrop-blur" style={{ background: theme.toolbar.panel, borderColor: "#f59e0b", color: theme.node.text }}>
+                        <span className="size-2 rounded-full" style={{ background: "#f59e0b" }} />
+                        <span>{t("canvas.remote.updated", { count: remoteChanges[0].count })}</span>
+                        <button type="button" className="rounded-full px-2 py-0.5" style={{ background: theme.toolbar.activeBg, color: theme.toolbar.activeText }} onClick={() => { const first = remoteChanges[0].nodeIds[0]; if (first) focusNode(first); }}>
+                            {t("canvas.remote.locate")}
+                        </button>
+                    </div>
+                ) : null}
                 {browseMode ? (
                     <div className="pointer-events-auto absolute left-1/2 top-4 z-[70] flex -translate-x-1/2 items-center gap-2 rounded-full border px-3 py-1.5 text-xs shadow-lg backdrop-blur" style={{ background: theme.toolbar.panel, borderColor: theme.toolbar.border, color: theme.node.text }}>
                         <Eye className="size-3.5" />

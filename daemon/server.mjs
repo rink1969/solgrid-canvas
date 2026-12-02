@@ -9,7 +9,7 @@ import path from "node:path";
 import { createStore } from "./store.mjs";
 import { receiveAsset, serveAsset } from "./assets.mjs";
 import { createCatalogCache, createDocOpStore, createOpLog, createRunStore, createSettingsStore, openDb } from "./db.mjs";
-import { applyOps, normalizeOps, validateProjectPayload } from "./ops.mjs";
+import { applyOps, collectOpNodeIds, normalizeOps, validateProjectPayload } from "./ops.mjs";
 import { createApprovalStore } from "./approvals.mjs";
 import { createAgentManager } from "./acp.mjs";
 import { createVideoEditManager } from "./video-edit.mjs";
@@ -721,7 +721,7 @@ async function handle(req, res) {
             const result = applyOps(store, id, ops);
             opLog.append(id, ops, body.origin || "user");
             const clientId = String(req.headers["x-canvas-client"] || url.searchParams.get("client") || "");
-            broadcast({ type: "project.ops", id, rev: result.rev, ops: ops.length, clientId });
+            broadcast({ type: "project.ops", id, rev: result.rev, ops: ops.length, clientId, origin: body.origin || "user", nodeIds: collectOpNodeIds(ops) });
             return sendJson(res, 200, { rev: result.rev });
         } catch (error) {
             return sendJson(res, 400, { error: error.code || "invalid_op", message: error.message });

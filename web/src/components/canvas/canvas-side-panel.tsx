@@ -33,6 +33,7 @@ type Props = {
     onPreviewNode: (nodeId: string) => void;
     onHoverNode: (nodeId: string | null) => void;
     onInsertAsset: (payload: InsertAssetPayload) => void;
+    recentChanges?: Array<{ id: string; at: string; origin: string; count: number; nodeIds: string[] }>;
 };
 
 const NODE_TYPE_ICON: Record<string, typeof Square> = {
@@ -51,7 +52,7 @@ const STATUS_COLOR: Record<string, string> = {
     idle: "transparent",
 };
 
-export function CanvasSidePanel({ nodes, selectedNodeIds, onFocusNode, onPreviewNode, onHoverNode, onInsertAsset }: Props) {
+export function CanvasSidePanel({ nodes, selectedNodeIds, onFocusNode, onPreviewNode, onHoverNode, onInsertAsset, recentChanges = [] }: Props) {
     const { t } = useTranslation();
     const theme = canvasThemes[useThemeStore((state) => state.theme)];
     const [tab, setTab] = useState<PanelTab>("canvas");
@@ -272,6 +273,24 @@ function CanvasNodesTab({ nodes, selectedNodeIds, onFocusNode, onPreviewNode, on
                     </button>
                 ))}
             </div>
+            {tab === "canvas" && recentChanges.length ? (
+                <div className="px-3 pb-2">
+                    <div className="mb-1 text-[11px] font-medium opacity-50">{t("canvas.remote.recentTitle")}</div>
+                    <div className="thin-scrollbar max-h-28 space-y-0.5 overflow-y-auto">
+                        {recentChanges.slice(0, 5).map((change) => (
+                            <button
+                                key={change.id}
+                                type="button"
+                                onClick={() => { const first = change.nodeIds[0]; if (first) onFocusNode(first); }}
+                                className="flex w-full items-center justify-between gap-2 rounded px-1.5 py-1 text-[11px] transition hover:bg-black/5 dark:hover:bg-white/10"
+                            >
+                                <span className="truncate">{t(`canvas.remote.origins.${change.origin}`, { defaultValue: change.origin })}</span>
+                                <span className="shrink-0 opacity-50">{change.count} · {new Date(change.at).toLocaleTimeString()}</span>
+                            </button>
+                        ))}
+                    </div>
+                </div>
+            ) : null}
             <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
                 {nodeViewMode === "grid" ? (
                     filtered.length ? (

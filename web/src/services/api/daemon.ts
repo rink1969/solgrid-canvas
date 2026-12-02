@@ -88,6 +88,8 @@ export type DaemonEvent = {
     kind?: string;
     update?: unknown;
     clientId?: string;
+    origin?: "user" | "agent" | "daemon" | string;
+    nodeIds?: string[];
     version?: string;
 };
 

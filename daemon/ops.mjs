@@ -116,6 +116,17 @@ export function normalizeOps(ops) {
     return ops;
 }
 
+export function collectOpNodeIds(ops) {
+    const ids = new Set();
+    for (const op of ops || []) {
+        if (op?.id) ids.add(op.id);
+        if (op?.node?.id) ids.add(op.node.id);
+        for (const id of op?.ids || []) ids.add(id);
+        for (const placement of op?.placements || []) if (placement?.id) ids.add(placement.id);
+    }
+    return [...ids];
+}
+
 export function applyOps(store, projectId, ops) {
     const project = store.readProject(projectId);
     ensure(project, "项目不存在");

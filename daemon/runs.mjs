@@ -11,7 +11,7 @@ import path from "node:path";
 import { saveAssetFromBuffer, saveAssetFromUrl } from "./assets.mjs";
 import { buildBody } from "./families.mjs";
 import { pickCost, pickOutputs, tempBodyPath } from "./gateway.mjs";
-import { applyOps } from "./ops.mjs";
+import { applyOps, collectOpNodeIds } from "./ops.mjs";
 
 const POLL_START_MS = 2000;
 const POLL_MAX_MS = 8000;
@@ -114,7 +114,7 @@ export function createRunEngine({ store, gateway, projectsDir, bodyDir, broadcas
             try {
                 const result = applyOps(docStore, item.projectId, item.ops);
                 opLog?.append(item.projectId, item.ops, "daemon");
-                broadcast?.({ type: "project.ops", id: item.projectId, rev: result.rev, ops: item.ops.length, clientId: "daemon" });
+                broadcast?.({ type: "project.ops", id: item.projectId, rev: result.rev, ops: item.ops.length, clientId: "daemon", origin: "daemon", nodeIds: collectOpNodeIds(item.ops) });
                 docOps.remove(item.id);
                 log(`run ${item.id} 回填画布补偿成功`);
             } catch (error) {
@@ -130,7 +130,7 @@ export function createRunEngine({ store, gateway, projectsDir, bodyDir, broadcas
         try {
             const result = applyOps(docStore, run.projectId, ops);
             opLog?.append(run.projectId, ops, "daemon");
-            broadcast?.({ type: "project.ops", id: run.projectId, rev: result.rev, ops: ops.length, clientId: "daemon" });
+            broadcast?.({ type: "project.ops", id: run.projectId, rev: result.rev, ops: ops.length, clientId: "daemon", origin: "daemon", nodeIds: collectOpNodeIds(ops) });
             docOps?.remove(run.id);
         } catch (error) {
             log(`run ${run.id} 回填画布失败：${error.message}`);
