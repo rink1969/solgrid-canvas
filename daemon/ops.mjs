@@ -165,7 +165,9 @@ export function applyOps(store, projectId, ops) {
     const meta = {};
     const touchedIds = new Set();
 
-    for (const op of ops) {
+    for (let opIndex = 0; opIndex < ops.length; opIndex += 1) {
+        const op = ops[opIndex];
+        try {
         ensure(op && typeof op === "object" && typeof op.type === "string", "op 缺少 type");
         switch (op.type) {
             case "add_node": {
@@ -255,6 +257,15 @@ export function applyOps(store, projectId, ops) {
             }
             default:
                 throw Object.assign(new Error(`未知 op：${op.type}`), { code: "invalid_op" });
+        }
+        } catch (error) {
+            if (error && error.failedOpIndex === undefined) {
+                error.failedOpIndex = opIndex;
+                error.opType = op?.type;
+                error.opId = op?.id || op?.node?.id || op?.edge?.id;
+                error.message = `op[${opIndex}] ${op?.type || "unknown"}: ${error.message}`;
+            }
+            throw error;
         }
     }
 

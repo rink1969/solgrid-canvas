@@ -67,6 +67,8 @@ function resolveToken() {
 
 const TOKEN = resolveToken();
 const store = createStore(ROOT);
+// 增量 op 幂等缓存：同一 idempotencyKey 在 10 分钟内只应用一次
+const opIdempotency = new Map();
 const TRASH_DAYS = Math.max(1, Number(process.env.CANVAS_TRASH_DAYS) || 30);
 try {
     const purged = store.purgeTrash(TRASH_DAYS);
@@ -714,6 +716,12 @@ async function handle(req, res) {
         } catch (error) {
             return sendJson(res, 400, { error: "invalid_json", message: error.message });
         }
+        const idempotencyKey = String(body.idempotencyKey || "");
+        const cacheKey = idempotencyKey ? `${id}:${idempotencyKey}` : "";
+        if (cacheKey) {
+            const hit = opIdempotency.get(cacheKey);
+            if (hit && Date.now() - hit.at < 10 * 60 * 1000) return sendJson(res, 200, { rev: hit.rev, deduped: true });
+        }
         try {
             const ops = normalizeOps(body.ops);
             const existing = store.readProject(id);
@@ -722,10 +730,16 @@ async function handle(req, res) {
             const result = applyOps(store, id, ops);
             opLog.append(id, ops, body.origin || "user");
             const clientId = String(req.headers["x-canvas-client"] || url.searchParams.get("client") || "");
+            if (cacheKey) {
+                opIdempotency.set(cacheKey, { rev: result.rev, at: Date.now() });
+                if (opIdempotency.size > 1000) {
+                    for (const [key, value] of opIdempotency) if (Date.now() - value.at > 10 * 60 * 1000) opIdempotency.delete(key);
+                }
+            }
             broadcast({ type: "project.ops", id, rev: result.rev, ops: ops.length, clientId, origin: body.origin || "user", nodeIds: collectOpNodeIds(ops) });
             return sendJson(res, 200, { rev: result.rev });
         } catch (error) {
-            return sendJson(res, 400, { error: error.code || "invalid_op", message: error.message });
+            return sendJson(res, 400, { error: error.code || "invalid_op", message: error.message, failedOpIndex: error.failedOpIndex, opType: error.opType, opId: error.opId });
         }
     }
 

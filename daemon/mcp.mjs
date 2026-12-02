@@ -296,13 +296,14 @@ const TOOLS = [
     {
         name: "canvas_apply_ops",
         description:
-            "批量修改画布，原子生效。每个 op 用 type 判别：add_node{node} / update_node{id,patch} / remove_nodes{ids} / add_edge{edge} / remove_edges{ids} / update_meta{patch} / move_nodes{ids,dx,dy} / place_nodes{placements:[{id,x,y}]} / set_viewport{viewport}。add_node.node 需 {id,type,position:{x,y},width,height}；add_edge.edge 需 {id,fromNodeId,toNodeId}；update_node.patch 几何字段用 position:{x,y}, width,height（也兼容顶层 x/y）；⚠ 改节点标题用顶层 patch.title（不是 metadata.title）；写错/未知字段会直接报错。update_meta 可写 title/backgroundMode/showImageInfo/viewport/activeChatId/chatSessions；⚠ viewport 是项目级单值，改了会搬动正在看画布的人，汇报用请勿改。返回新 rev。",
+            "批量修改画布，原子生效。每个 op 用 type 判别：add_node{node} / update_node{id,patch} / remove_nodes{ids} / add_edge{edge} / remove_edges{ids} / update_meta{patch} / move_nodes{ids,dx,dy} / place_nodes{placements:[{id,x,y}]} / set_viewport{viewport}。add_node.node 需 {id,type,position:{x,y},width,height}；add_edge.edge 需 {id,fromNodeId,toNodeId}；update_node.patch 几何字段用 position:{x,y}, width,height（也兼容顶层 x/y）；⚠ 改节点标题用顶层 patch.title（不是 metadata.title）；写错/未知字段会直接报错。update_meta 可写 title/backgroundMode/showImageInfo/viewport/activeChatId/chatSessions；⚠ viewport 是项目级单值，改了会搬动正在看画布的人，汇报用请勿改。返回新 rev。可传 idempotencyKey，重复提交同一批 ops 时只生效一次；失败时返回 failedOpIndex 便于定位。",
         inputSchema: {
             type: "object",
             properties: {
                 projectId: { type: "string" },
                 ops: CANVAS_OPS_SCHEMA,
                 expectRev: { type: "number" },
+                idempotencyKey: { type: "string" },
             },
             required: ["projectId", "ops"],
         },
@@ -514,8 +515,8 @@ const HANDLERS = {
         return validateLayout(await getProject(projectId));
     },
 
-    async canvas_apply_ops({ projectId, ops, expectRev }) {
-        return api(`/api/projects/${projectId}/ops`, { method: "POST", body: JSON.stringify({ ops, expectRev, origin: "agent" }) });
+    async canvas_apply_ops({ projectId, ops, expectRev, idempotencyKey }) {
+        return api(`/api/projects/${projectId}/ops`, { method: "POST", body: JSON.stringify({ ops, expectRev, idempotencyKey, origin: "agent" }) });
     },
 
     async canvas_write_text({ projectId, nodeId, text, title }) {

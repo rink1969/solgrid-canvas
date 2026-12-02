@@ -197,6 +197,13 @@ try {
     check("回滚前自动存快照", snapshotAfter.json?.snapshots?.some((item) => item.reason === "before-restore"));
     const deletedSnapshot = await api("DELETE", `/api/projects/smoke1/snapshots/${snapshot.json.snapshot.id}`, undefined, TOKEN, browserHeaders);
     check("删除版本快照", deletedSnapshot.status === 200);
+    // 幂等键：同一批 ops 重放不重复生效
+    const idem = await api("POST", "/api/projects/smoke1/ops", { idempotencyKey: "smoke-key-1", ops: [{ type: "update_meta", patch: { title: "幂等标题" } }] });
+    const idemReplay = await api("POST", "/api/projects/smoke1/ops", { idempotencyKey: "smoke-key-1", ops: [{ type: "update_meta", patch: { title: "幂等标题" } }] });
+    check("同一 idempotencyKey 只生效一次", idem.status === 200 && idemReplay.status === 200 && idemReplay.json?.deduped === true && idemReplay.json?.rev === idem.json?.rev, JSON.stringify({ idem: idem.json, replay: idemReplay.json }));
+    // 失败定位：第二个 op 非法时返回 failedOpIndex
+    const badOps = await api("POST", "/api/projects/smoke1/ops", { ops: [{ type: "update_meta", patch: { title: "合法" } }, { type: "no_such_op" }] });
+    check("失败 op 返回 failedOpIndex", badOps.status === 400 && badOps.json?.failedOpIndex === 1, JSON.stringify(badOps.json));
     const layoutCheck = await api("GET", "/api/projects/smoke1/layout-check");
     check("布局检查接口返回问题列表", layoutCheck.status === 200 && typeof layoutCheck.json?.total === "number" && Array.isArray(layoutCheck.json?.issues));
     const removed = await api("DELETE", "/api/projects/smoke1");
