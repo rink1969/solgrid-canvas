@@ -45,6 +45,7 @@ import { Minimap } from "@/components/canvas/canvas-mini-map";
 import { CanvasNode } from "@/components/canvas/canvas-node";
 import { CanvasNodePromptPanel, type CanvasNodeGenerationMode } from "@/components/canvas/canvas-node-prompt-panel";
 import { CanvasHistoryDialog } from "@/components/canvas/canvas-history-dialog";
+import { CanvasSearch } from "@/components/canvas/canvas-search";
 import { CanvasToolbar } from "@/components/canvas/canvas-toolbar";
 import { AssetPickerModal, type InsertAssetPayload } from "@/components/canvas/asset-picker-modal";
 import { CanvasSidePanel } from "@/components/canvas/canvas-side-panel";
@@ -317,6 +318,7 @@ function InfiniteCanvasPage() {
     const browseModeRef = useRef(false);
     const toggleBrowseMode = useCallback(() => setBrowseMode((current) => !current), []);
     const [historyOpen, setHistoryOpen] = useState(false);
+    const [searchOpen, setSearchOpen] = useState(false);
     useEffect(() => {
         browseModeRef.current = browseMode;
         if (!browseMode) return;
@@ -1813,6 +1815,11 @@ function InfiniteCanvasPage() {
             if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement || target?.closest("[contenteditable='true'],[data-canvas-no-zoom],[data-canvas-shortcuts-ignore]")) return;
 
             const key = event.key.toLowerCase();
+            if ((event.metaKey || event.ctrlKey) && !event.altKey && key === "f") {
+                event.preventDefault();
+                setSearchOpen((current) => !current);
+                return;
+            }
             if (event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey && key === "l") {
                 event.preventDefault();
                 toggleBrowseMode();
@@ -3838,6 +3845,13 @@ function InfiniteCanvasPage() {
                 />
 
                 <CanvasHistoryDialog projectId={projectId} open={historyOpen} onClose={() => setHistoryOpen(false)} />
+                {searchOpen ? (
+                    <CanvasSearch
+                        nodes={nodes}
+                        onSelect={(nodeId) => { focusNode(nodeId); }}
+                        onClose={() => setSearchOpen(false)}
+                    />
+                ) : null}
 
                 <InfiniteCanvas
                     containerRef={containerRef}
