@@ -127,7 +127,7 @@ try {
     check("update_node 未知字段被拒", unknownPatch.status === 400 && /未知字段/.test(unknownPatch.json.message || ""), JSON.stringify(unknownPatch.json).slice(0, 160));
     const metaTitle = await api("POST", "/api/projects/smoke1/ops", { ops: [{ type: "update_node", id: "n1", patch: { metadata: { title: "错位置" } } }] });
     check("metadata.title 被拒并提示顶层 title", metaTitle.status === 400 && /patch\.title/.test(metaTitle.json.message || ""), JSON.stringify(metaTitle.json).slice(0, 160));
-    const badMeta = await api("POST", "/api/projects/smoke1/ops", { ops: [{ type: "update_meta", patch: { showNodeLabels: true } }] });
+    const badMeta = await api("POST", "/api/projects/smoke1/ops", { ops: [{ type: "update_meta", patch: { bogusFlag: true } }] });
     check("update_meta 未知字段被拒", badMeta.status === 400 && /未知字段/.test(badMeta.json.message || ""), JSON.stringify(badMeta.json).slice(0, 160));
 
     const placed = await api("POST", "/api/projects/smoke1/ops", {

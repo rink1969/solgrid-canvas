@@ -156,6 +156,7 @@ export function createStore(root) {
             activeChatId: ext.activeChatId ?? null,
             backgroundMode: meta.backgroundMode || "lines",
             showImageInfo: Boolean(meta.showImageInfo),
+            showNodeLabels: Boolean(meta.showNodeLabels),
             viewport: meta.viewport || { x: 0, y: 0, k: 1 },
             rev: meta.rev || 0,
         };
@@ -196,6 +197,7 @@ export function createStore(root) {
             updatedAt: input.updatedAt || now,
             backgroundMode: input.backgroundMode || "lines",
             showImageInfo: Boolean(input.showImageInfo),
+            showNodeLabels: Boolean(input.showNodeLabels),
             viewport: input.viewport || { x: 0, y: 0, k: 1 },
             rev,
         };

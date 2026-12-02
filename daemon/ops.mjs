@@ -1,5 +1,5 @@
 // 增量 op：画布改动不再整份覆盖，按 op 应用（Agent 的 canvas_apply_ops 复用同一套）
-const META_KEYS = ["title", "backgroundMode", "showImageInfo", "viewport", "activeChatId", "chatSessions"];
+const META_KEYS = ["title", "backgroundMode", "showImageInfo", "showNodeLabels", "viewport", "activeChatId", "chatSessions"];
 // update_node/add_node 的已知字段：写错字段名（w/h/nodeType…）直接报错，不再静默丢弃
 const NODE_PATCH_KEYS = ["type", "title", "position", "x", "y", "width", "height", "metadata"];
 const NODE_ADD_KEYS = ["id", "type", "title", "position", "x", "y", "width", "height", "metadata", "x-solgrid"];

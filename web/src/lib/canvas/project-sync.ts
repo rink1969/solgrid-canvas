@@ -7,7 +7,7 @@ import { useCanvasStore, type CanvasProject } from "@/stores/canvas/use-canvas-s
 import type { CanvasConnection, CanvasNodeData } from "@/types/canvas";
 
 const DEBOUNCE_MS = 400;
-const META_KEYS = ["title", "backgroundMode", "showImageInfo", "viewport", "activeChatId", "chatSessions"] as const;
+const META_KEYS = ["title", "backgroundMode", "showImageInfo", "showNodeLabels", "viewport", "activeChatId", "chatSessions"] as const;
 
 const clientId = nanoid();
 const synced = new Map<string, string>(); // id -> updatedAt

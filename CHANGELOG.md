@@ -2,6 +2,8 @@
 
 ## Unreleased
 
++ [新增] 选项「节点标题常显」（S07）：外观面板开关，写入画布 meta `showNodeLabels`；常显时标题层级下沉、选中/悬停节点置顶，缩放到 0.4 以下自动隐藏。
+
 + [新增] 项目数据格式 `schemaVersion`：保存时记录版本；读取到更高版本的项目时拒绝加载并提示升级；损坏或高版本项目在列表里跳过，不影响其它画布。
 
 + [新增] 写入前保留 `project.json` / `canvas.json` 的上一版 `.bak`；daemon 启动自检发现 `canvas.json` 损坏时自动从 `.bak` 恢复，坏文件保留为 `.corrupt` 供排查。

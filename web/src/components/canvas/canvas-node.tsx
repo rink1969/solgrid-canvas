@@ -352,9 +352,9 @@ export const CanvasNode = React.memo(function CanvasNode({
                 else onContextMenu(event, data.id);
             }}
         >
-            {!referenceSelectionState && (isSelected || hovered || isEditingTitle) && (
+            {!referenceSelectionState && (isSelected || hovered || isEditingTitle || (showNodeLabels && scale >= 0.4)) && (
                 <div
-                    className="absolute left-3 top-[-28px] z-[80] max-w-[calc(100%-24px)]"
+                    className={`absolute left-3 top-[-28px] ${showNodeLabels && !(isSelected || hovered || isEditingTitle) ? "z-10" : "z-[80]"} max-w-[calc(100%-24px)]`}
                     onMouseDown={(event) => event.stopPropagation()}
                     onPointerDown={(event) => event.stopPropagation()}
                     onDoubleClick={(event) => event.stopPropagation()}

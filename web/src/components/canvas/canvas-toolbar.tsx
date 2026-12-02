@@ -17,6 +17,7 @@ export function CanvasToolbar({
     canRedo,
     backgroundMode,
     showImageInfo,
+    showNodeLabels,
     onAddImage,
     onAddVideo,
     onAddAudio,
@@ -42,6 +43,7 @@ export function CanvasToolbar({
     canRedo: boolean;
     backgroundMode: CanvasBackgroundMode;
     showImageInfo: boolean;
+    showNodeLabels: boolean;
     onAddImage: () => void;
     onAddVideo: () => void;
     onAddAudio: () => void;
@@ -57,6 +59,7 @@ export function CanvasToolbar({
     onCanvasToolChange: (tool: "select" | "pan") => void;
     onBackgroundModeChange: (mode: CanvasBackgroundMode) => void;
     onShowImageInfoChange: (show: boolean) => void;
+    onShowNodeLabelsChange: (show: boolean) => void;
     onFocusSelected: () => void;
     readOnly?: boolean;
     onToggleReadOnly: () => void;
@@ -305,6 +308,13 @@ export function CanvasToolbar({
                             {t("canvas.toolbar.imageInfo")}
                         </span>
                         <Switch size="small" checked={showImageInfo} onChange={onShowImageInfoChange} />
+                    </div>
+                    <div className="mt-1 flex items-center justify-between gap-3 rounded-lg px-1.5 py-1">
+                        <span className="inline-flex min-w-0 items-center gap-1.5 text-[11px] font-medium opacity-65">
+                            <Type className="size-3.5" />
+                            {t("canvas.toolbar.nodeLabels")}
+                        </span>
+                        <Switch size="small" checked={showNodeLabels} onChange={onShowNodeLabelsChange} />
                     </div>
                 </div>
             ) : null}
