@@ -289,6 +289,11 @@ const TOOLS = [
         },
     },
     {
+        name: "canvas_set_viewport",
+        description: "临时把画布视口移动到指定位置（只影响当前浏览器视图，不写入项目、不改 rev）。用于引导用户看你正在处理的位置；汇报时不要用 update_meta 改项目 viewport。",
+        inputSchema: { type: "object", properties: { projectId: { type: "string" }, viewport: { type: "object", properties: { x: { type: "number" }, y: { type: "number" }, k: { type: "number" } }, required: ["x", "y", "k"] } }, required: ["projectId", "viewport"] },
+    },
+    {
         name: "canvas_validate_layout",
         description: "检查画布布局并返回可定位的问题：非整数几何 / 图片视频比例不符 / 成员超出组框 / groupId 指向不存在的组 / 组框互相重叠 / 组框压到非成员节点。",
         inputSchema: { type: "object", properties: { projectId: { type: "string" } }, required: ["projectId"] },
@@ -509,6 +514,10 @@ const HANDLERS = {
             upstream: project.connections.filter((edge) => edge.toNodeId === nodeId),
             downstream: project.connections.filter((edge) => edge.fromNodeId === nodeId),
         };
+    },
+
+    async canvas_set_viewport({ projectId, viewport }) {
+        return api(`/api/projects/${projectId}/agent/viewport`, { method: "POST", body: JSON.stringify({ viewport }) });
     },
 
     async canvas_validate_layout({ projectId }) {

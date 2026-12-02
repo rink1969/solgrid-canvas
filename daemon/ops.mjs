@@ -39,7 +39,7 @@ function refitGroups(nodes, touchedIds) {
     return nodes;
 }
 
-function normalizeViewport(viewport) {
+export function normalizeViewport(viewport) {
     ensure(viewport && typeof viewport === "object", "viewport 必须是 {x,y,k}");
     const next = {
         x: toFiniteNumber(viewport.x, "viewport.x"),

@@ -191,6 +191,10 @@ try {
     check("fit_group 按成员重算组框", !fitted.isError && fitted.data?.rect?.x === 76 && fitted.data?.rect?.y === 149, JSON.stringify(fitted.data).slice(0, 200));
 
     const beforeFile = await call("canvas_get_state", { projectId: "mcpproj" });
+    const viewportBefore = await call("canvas_get_state", { projectId: "mcpproj", mode: "summary" });
+    const setViewport = await call("canvas_set_viewport", { projectId: "mcpproj", viewport: { x: 12, y: 34, k: 0.75 } });
+    const viewportAfter = await call("canvas_get_state", { projectId: "mcpproj", mode: "summary" });
+    check("set_viewport 只广播不落盘", !setViewport.isError && JSON.stringify(viewportBefore.data?.project?.viewport) === JSON.stringify(viewportAfter.data?.project?.viewport), JSON.stringify({ before: viewportBefore.data?.project?.viewport, after: viewportAfter.data?.project?.viewport, res: setViewport.data }));
     const layoutCheck = await call("canvas_validate_layout", { projectId: "mcpproj" });
     check("validate_layout 返回问题列表", !layoutCheck.isError && typeof layoutCheck.data?.total === "number" && Array.isArray(layoutCheck.data?.issues), JSON.stringify(layoutCheck.data).slice(0, 300));
     const addFile = await call("canvas_apply_ops", {

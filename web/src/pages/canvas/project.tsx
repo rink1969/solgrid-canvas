@@ -282,6 +282,8 @@ function InfiniteCanvasPage() {
     const lastHistoryRef = useRef<CanvasHistoryEntry | null>(null);
     const historyCommitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const viewportSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    // Agent 临时视口：应用一次后跳过持久化，避免搬动用户的画布
+    const skipViewportSaveRef = useRef(false);
     const applyingHistoryRef = useRef(false);
     const historyPausedRef = useRef(false);
     const rafRef = useRef<number | null>(null);
@@ -589,6 +591,17 @@ function InfiniteCanvasPage() {
 
     useEffect(() => {
         const handler = (event: Event) => {
+            const detail = (event as CustomEvent<{ id: string; viewport: { x: number; y: number; k: number } }>).detail;
+            if (!detail || detail.id !== projectId || !detail.viewport) return;
+            skipViewportSaveRef.current = true;
+            setViewport({ x: Number(detail.viewport.x) || 0, y: Number(detail.viewport.y) || 0, k: Math.max(0.05, Math.min(5, Number(detail.viewport.k) || 1)) });
+        };
+        window.addEventListener("canvas:agent.viewport", handler);
+        return () => window.removeEventListener("canvas:agent.viewport", handler);
+    }, [projectId]);
+
+    useEffect(() => {
+        const handler = (event: Event) => {
             const detail = (event as CustomEvent<{ id: string; rev?: number; origin: string; nodeIds: string[] }>).detail;
             if (!detail || detail.id !== projectId) return;
             const ids = (detail.nodeIds || []).slice(0, 500);
@@ -755,6 +768,14 @@ function InfiniteCanvasPage() {
     useEffect(() => {
         if (!projectLoaded) return;
         if (loadedProjectIdRef.current !== projectId) return;
+        if (skipViewportSaveRef.current) {
+            skipViewportSaveRef.current = false;
+            if (viewportSaveTimerRef.current) {
+                clearTimeout(viewportSaveTimerRef.current);
+                viewportSaveTimerRef.current = null;
+            }
+            return;
+        }
         if (viewportSaveTimerRef.current) clearTimeout(viewportSaveTimerRef.current);
         viewportSaveTimerRef.current = setTimeout(() => {
             updateProject(projectId, { viewport: viewportRef.current });

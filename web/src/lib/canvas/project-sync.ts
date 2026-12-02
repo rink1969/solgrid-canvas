@@ -216,6 +216,9 @@ function handleEvent(event: DaemonEvent) {
         return;
     }
     if ((event.type === "project.updated" || event.type === "project.ops") && event.id) scheduleRefresh(event.id);
+    if (event.type === "agent.viewport" && event.id && event.viewport) {
+        window.dispatchEvent(new CustomEvent("canvas:agent.viewport", { detail: { id: event.id, viewport: event.viewport } }));
+    }
     if (event.type === "project.ops" && event.id) {
         window.dispatchEvent(new CustomEvent("canvas:remote.ops", { detail: { id: event.id, rev: event.rev, origin: event.origin || "user", nodeIds: event.nodeIds || [] } }));
     }

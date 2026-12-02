@@ -10,7 +10,7 @@ import { createStore } from "./store.mjs";
 import { validateLayout } from "./layout.mjs";
 import { receiveAsset, serveAsset } from "./assets.mjs";
 import { createCatalogCache, createDocOpStore, createOpLog, createRunStore, createSettingsStore, openDb } from "./db.mjs";
-import { applyOps, collectOpNodeIds, normalizeOps, validateProjectPayload } from "./ops.mjs";
+import { applyOps, collectOpNodeIds, normalizeOps, normalizeViewport, validateProjectPayload } from "./ops.mjs";
 import { createApprovalStore } from "./approvals.mjs";
 import { createAgentManager } from "./acp.mjs";
 import { createVideoEditManager } from "./video-edit.mjs";
@@ -822,6 +822,21 @@ async function handle(req, res) {
             return sendJson(res, removed ? 200 : 404, { ok: removed });
         }
         return sendJson(res, 405, { error: "method_not_allowed" });
+    }
+
+    // 视口分离：Agent 只看不写，广播临时视口，客户端不落盘
+    const agentViewport = pathname.match(/^\/api\/projects\/([A-Za-z0-9_-]{1,64})\/agent\/viewport$/);
+    if (agentViewport && req.method === "POST") {
+        if (!store.readProject(agentViewport[1])) return sendJson(res, 404, { error: "not_found" });
+        let body;
+        try {
+            body = JSON.parse(await readBody(req));
+        } catch (error) {
+            return sendJson(res, 400, { error: "invalid_json", message: error.message });
+        }
+        const viewport = normalizeViewport(body.viewport);
+        broadcast({ type: "agent.viewport", id: agentViewport[1], viewport, clientId: "daemon" });
+        return sendJson(res, 200, { ok: true, viewport });
     }
 
     // ---- 布局校验（画布 UI 与 Agent 共用同一套规则）----

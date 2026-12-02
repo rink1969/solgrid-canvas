@@ -83,7 +83,7 @@ export type TrashEntry = {
 };
 
 export type DaemonEvent = {
-    type: "hello" | "project.updated" | "project.ops" | "project.deleted" | "approval.requested" | "approval.decided" | "agent.event";
+    type: "hello" | "project.updated" | "project.ops" | "project.deleted" | "agent.viewport" | "approval.requested" | "approval.decided" | "agent.event";
     id?: string;
     rev?: number;
     ops?: number;
@@ -95,6 +95,7 @@ export type DaemonEvent = {
     clientId?: string;
     origin?: "user" | "agent" | "daemon" | string;
     nodeIds?: string[];
+    viewport?: { x: number; y: number; k: number };
     version?: string;
 };
 

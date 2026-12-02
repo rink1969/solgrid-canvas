@@ -2,6 +2,8 @@
 
 ## Unreleased
 
++ [新增] Agent 视口分离（E1/D37）：MCP `canvas_set_viewport` 只广播 `agent.viewport`，前端临时应用并跳过持久化；Agent 不再需要改项目 viewport 就能把用户带到目标位置。
+
 + [新增] `apply_ops` 幂等键与失败定位（E4）：同一 `idempotencyKey` 10 分钟内只生效一次（返回 `deduped`），失败返回 `failedOpIndex` / `opType` / `opId`；MCP `canvas_apply_ops` 支持 `idempotencyKey`。
 
 + [新增] 布局检查（D4）：daemon 与 MCP 共用 `validateLayout`，检查非整数几何、图片/视频比例、成员出框、groupId 失效、组框重叠、组框压非成员；顶栏「检查布局」弹窗展示问题并可定位，新增 MCP 工具 `canvas_validate_layout`。
