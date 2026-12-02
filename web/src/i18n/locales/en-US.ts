@@ -246,6 +246,7 @@ export default {
         miniMapClose: "Close minimap",
         resetView: "Reset view",
         fitAll: "Fit all",
+        align: { left: "Align left", centerX: "Center horizontally", right: "Align right", top: "Align top", centerY: "Center vertically", bottom: "Align bottom", horizontal: "Distribute horizontally", vertical: "Distribute vertically" },
         errorBoundary: { title: "Canvas failed to render", description: "A node threw while rendering. Retry, or refresh the page if it persists.", retry: "Retry" },
         backupExport: "Backup export",
         contextMenu: { nodeOps: "Node actions", contentOps: "Content actions" },

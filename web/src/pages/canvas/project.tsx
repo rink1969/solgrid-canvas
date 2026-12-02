@@ -155,6 +155,39 @@ function applyGeneratedVideo(item: CanvasNodeData, video: UploadedFile, extra: C
 
 // 用函数而不是内联比较，避免 TypeScript 在提前 return 后把 mode 收窄成 text|audio
 // daemon 是生成结果的唯一写入方：用它返回的文档覆盖"生成中/新产出"的节点，其余本地编辑保留
+const SNAP_SCREEN_PX = 8;
+
+// 拖动时的对象吸附：拿移动集合的左/中/右边与静止节点的对应边比较，取最近的一条参考线
+function computeSnap(nodes, movedIds, dx, dy, scale) {
+    const threshold = SNAP_SCREEN_PX / Math.max(0.05, scale);
+    const moved = nodes.filter((node) => movedIds.has(node.id));
+    const fixed = nodes.filter((node) => !movedIds.has(node.id));
+    if (!moved.length || !fixed.length) return { dx, dy, guideX: null, guideY: null };
+    const edgesX = (node) => [node.position.x, node.position.x + node.width / 2, node.position.x + node.width];
+    const edgesY = (node) => [node.position.y, node.position.y + node.height / 2, node.position.y + node.height];
+    let bestX = null;
+    let bestY = null;
+    for (const target of fixed) {
+        const fixedX = edgesX(target);
+        const fixedY = edgesY(target);
+        for (const node of moved) {
+            for (const value of edgesX({ ...node, position: { x: node.position.x + dx } })) {
+                for (const anchor of fixedX) {
+                    const delta = anchor - value;
+                    if (Math.abs(delta) <= threshold && (!bestX || Math.abs(delta) < Math.abs(bestX.delta))) bestX = { delta, guide: anchor };
+                }
+            }
+            for (const value of edgesY({ ...node, position: { y: node.position.y + dy } })) {
+                for (const anchor of fixedY) {
+                    const delta = anchor - value;
+                    if (Math.abs(delta) <= threshold && (!bestY || Math.abs(delta) < Math.abs(bestY.delta))) bestY = { delta, guide: anchor };
+                }
+            }
+        }
+    }
+    return { dx: dx + (bestX?.delta || 0), dy: dy + (bestY?.delta || 0), guideX: bestX?.guide ?? null, guideY: bestY?.guide ?? null };
+}
+
 function refitGroupsLocal(nodes: CanvasNodeData[], groupIds: Iterable<string>): CanvasNodeData[] {
     const ids = groupIds instanceof Set ? groupIds : new Set(groupIds);
     if (!ids.size) return nodes;
@@ -353,6 +386,7 @@ function InfiniteCanvasPage() {
     const [searchOpen, setSearchOpen] = useState(false);
     // Agent/daemon 远端改动：高亮受影响节点 5 秒，并在侧栏保留最近 20 条
     const [remoteHighlightIds, setRemoteHighlightIds] = useState<Set<string>>(new Set());
+    const [snapGuides, setSnapGuides] = useState<{ x: number | null; y: number | null }>({ x: null, y: null });
     const remoteHighlightTimerRef = useRef<number | null>(null);
     const [remoteChanges, setRemoteChanges] = useState<Array<{ id: string; at: string; origin: string; count: number; nodeIds: string[] }>>([]);
     useEffect(() => {
@@ -1392,6 +1426,56 @@ function InfiniteCanvasPage() {
     }, [size.height, size.width]);
 
     // 适配全部：把所有节点装进当前视口
+    // 对齐 / 分布：选中组时把成员一起算进来，锁定的节点跳过
+    const selectionWithGroupMembers = useCallback((nodes: CanvasNodeData[], ids: Set<string>) => {
+        const targetIds = new Set(ids);
+        for (const node of nodes) {
+            if (!ids.has(node.id) || node.type !== CanvasNodeType.Group) continue;
+            for (const child of nodes) if (child.metadata?.groupId === node.id) targetIds.add(child.id);
+        }
+        return nodes.filter((node) => targetIds.has(node.id) && !node.metadata?.locked);
+    }, []);
+
+    const alignSelected = useCallback((mode: "left" | "hcenter" | "right" | "top" | "vcenter" | "bottom") => {
+        setNodes((prev) => {
+            const list = selectionWithGroupMembers(prev, selectedNodeIdsRef.current);
+            if (list.length < 2) return prev;
+            const bounds = nodeBounds(list);
+            const positions = new Map<string, { x: number; y: number }>();
+            for (const node of list) {
+                let x = node.position.x;
+                let y = node.position.y;
+                if (mode === "left") x = bounds.left;
+                if (mode === "hcenter") x = bounds.left + (bounds.right - bounds.left - node.width) / 2;
+                if (mode === "right") x = bounds.right - node.width;
+                if (mode === "top") y = bounds.top;
+                if (mode === "vcenter") y = bounds.top + (bounds.bottom - bounds.top - node.height) / 2;
+                if (mode === "bottom") y = bounds.bottom - node.height;
+                positions.set(node.id, { x: Math.round(x), y: Math.round(y) });
+            }
+            return prev.map((node) => (positions.has(node.id) ? { ...node, position: positions.get(node.id) as { x: number; y: number } } : node));
+        });
+    }, [selectionWithGroupMembers]);
+
+    const distributeSelected = useCallback((axis: "x" | "y") => {
+        setNodes((prev) => {
+            const list = selectionWithGroupMembers(prev, selectedNodeIdsRef.current);
+            if (list.length < 3) return prev;
+            const ordered = [...list].sort((a, b) => (axis === "x" ? a.position.x - b.position.x : a.position.y - b.position.y));
+            const start = axis === "x" ? Math.min(...ordered.map((node) => node.position.x)) : Math.min(...ordered.map((node) => node.position.y));
+            const end = axis === "x" ? Math.max(...ordered.map((node) => node.position.x + node.width)) : Math.max(...ordered.map((node) => node.position.y + node.height));
+            const totalSize = ordered.reduce((sum, node) => sum + (axis === "x" ? node.width : node.height), 0);
+            const gap = Math.max(0, (end - start - totalSize) / (ordered.length - 1));
+            let cursor = start;
+            const positions = new Map<string, { x: number; y: number }>();
+            for (const node of ordered) {
+                positions.set(node.id, axis === "x" ? { x: Math.round(cursor), y: node.position.y } : { x: node.position.x, y: Math.round(cursor) });
+                cursor += (axis === "x" ? node.width : node.height) + gap;
+            }
+            return prev.map((node) => (positions.has(node.id) ? { ...node, position: positions.get(node.id) as { x: number; y: number } } : node));
+        });
+    }, [selectionWithGroupMembers]);
+
     const fitAllNodes = useCallback(() => {
         const list = nodesRef.current;
         if (!list.length) return;
@@ -1673,6 +1757,7 @@ function InfiniteCanvasPage() {
         dragRef.current.hasMoved = false;
         dragRef.current.initialSelectedNodes = new Map();
         dragRef.current.movedIds = new Set();
+        setSnapGuides({ x: null, y: null });
         if (wasClick && clickedNodeId) {
             const clickedNode = nodesRef.current.find((node) => node.id === clickedNodeId);
             const clickedDefinition = clickedNode ? getNodeDefinition(clickedNode.type) : undefined;
@@ -1705,15 +1790,19 @@ function InfiniteCanvasPage() {
                 // Drop-target detection and node updates both run once per frame; mousemove can fire far more often than the display refreshes.
                 if (rafRef.current) cancelAnimationFrame(rafRef.current);
                 rafRef.current = requestAnimationFrame(() => {
+                    const snap = event.shiftKey ? null : computeSnap(nodesRef.current, movedIds, dx, dy, currentViewport.k);
+                    const finalDx = snap?.dx ?? dx;
+                    const finalDy = snap?.dy ?? dy;
+                    setSnapGuides({ x: snap?.guideX ?? null, y: snap?.guideY ?? null });
                     const previewNodes = nodesRef.current.map((node) => {
                         const initial = initialPositions.get(node.id);
-                        return initial ? { ...node, position: { x: initial.x + dx, y: initial.y + dy } } : node;
+                        return initial ? { ...node, position: { x: initial.x + finalDx, y: initial.y + finalDy } } : node;
                     });
                     setDropTargetGroupId(findGroupDropTarget(movedIds, previewNodes)?.id || null);
                     setNodes((prev) =>
                         prev.map((node) => {
                             const initial = initialPositions.get(node.id);
-                            return initial ? { ...node, position: { x: initial.x + dx, y: initial.y + dy } } : node;
+                            return initial ? { ...node, position: { x: initial.x + finalDx, y: initial.y + finalDy } } : node;
                         }),
                     );
                     rafRef.current = null;
@@ -4014,6 +4103,8 @@ function InfiniteCanvasPage() {
                         {connectingParams ? <ActiveConnectionPath node={nodeById.get(connectingParams.nodeId)} handle={connectingParams} mouseWorld={mouseWorld} target={connectionTargetNodeId ? nodeById.get(connectionTargetNodeId) : undefined} /> : null}
                     </svg>
 
+                    {snapGuides.x !== null ? <div className="pointer-events-none absolute w-px" style={{ left: snapGuides.x, top: -100000, height: 200000, background: "#f59e0b" }} /> : null}
+                    {snapGuides.y !== null ? <div className="pointer-events-none absolute h-px" style={{ top: snapGuides.y, left: -100000, width: 200000, background: "#f59e0b" }} /> : null}
                     {visibleNodes.map((node) => (
                         <CanvasNode
                             key={node.id}
@@ -4153,6 +4244,8 @@ function InfiniteCanvasPage() {
                         canUngroup={canUngroupSelection}
                         onGroup={groupSelection}
                         onUngroup={ungroupSelection}
+                        onAlign={alignSelected}
+                        onDistribute={distributeSelected}
                     />
                 ) : null}
 
@@ -4241,6 +4334,8 @@ function InfiniteCanvasPage() {
                         }}
                         onGroup={groupSelection}
                         onUngroup={ungroupSelection}
+                        onAlign={alignSelected}
+                        onDistribute={distributeSelected}
                         onDelete={() => {
                             if (contextMenu.type === "node") {
                                 deleteNodes(new Set([contextMenu.nodeId]));

@@ -18,6 +18,8 @@ export function CanvasSelectionToolbar({
     canUngroup,
     onGroup,
     onUngroup,
+    onAlign,
+    onDistribute,
 }: {
     nodes: CanvasNodeData[];
     viewport: ViewportTransform;
@@ -26,6 +28,8 @@ export function CanvasSelectionToolbar({
     canUngroup: boolean;
     onGroup: () => void;
     onUngroup: () => void;
+    onAlign: (mode: "left" | "hcenter" | "right" | "top" | "vcenter" | "bottom") => void;
+    onDistribute: (axis: "x" | "y") => void;
 }) {
     const { t } = useTranslation();
     const theme = canvasThemes[useThemeStore((state) => state.theme)];
@@ -36,7 +40,7 @@ export function CanvasSelectionToolbar({
     const top = viewport.y + bounds.top * viewport.k - SELECTION_PAD;
     const width = (bounds.right - bounds.left) * viewport.k + SELECTION_PAD * 2;
     const height = (bounds.bottom - bounds.top) * viewport.k + SELECTION_PAD * 2;
-    const showActions = showToolbar && (canGroup || canUngroup);
+    const showActions = showToolbar;
 
     return (
         <>
@@ -65,13 +69,23 @@ export function CanvasSelectionToolbar({
                 >
                     {canGroup ? <SelectionAction title={t("canvas.nodeToolbar.groupTitle")} label={t("canvas.nodeToolbar.group")} icon={<Group className="size-4" />} onClick={onGroup} /> : null}
                     {canUngroup ? <SelectionAction title={t("canvas.nodeToolbar.ungroupTitle")} label={t("canvas.nodeToolbar.ungroup")} icon={<Ungroup className="size-4" />} onClick={onUngroup} /> : null}
+                    <span className="mx-1 h-6 w-px bg-black/10" />
+                    <SelectionAction title={t("canvas.align.left")} label={t("canvas.align.left")} onClick={() => onAlign("left")} />
+                    <SelectionAction title={t("canvas.align.centerX")} label={t("canvas.align.centerX")} onClick={() => onAlign("hcenter")} />
+                    <SelectionAction title={t("canvas.align.right")} label={t("canvas.align.right")} onClick={() => onAlign("right")} />
+                    <SelectionAction title={t("canvas.align.top")} label={t("canvas.align.top")} onClick={() => onAlign("top")} />
+                    <SelectionAction title={t("canvas.align.centerY")} label={t("canvas.align.centerY")} onClick={() => onAlign("vcenter")} />
+                    <SelectionAction title={t("canvas.align.bottom")} label={t("canvas.align.bottom")} onClick={() => onAlign("bottom")} />
+                    <span className="mx-1 h-6 w-px bg-black/10" />
+                    <SelectionAction title={t("canvas.align.horizontal")} label={t("canvas.align.horizontal")} onClick={() => onDistribute("x")} />
+                    <SelectionAction title={t("canvas.align.vertical")} label={t("canvas.align.vertical")} onClick={() => onDistribute("y")} />
                 </div>
             ) : null}
         </>
     );
 }
 
-function SelectionAction({ title, label, icon, onClick }: { title: string; label: string; icon: ReactNode; onClick: () => void }) {
+function SelectionAction({ title, label, icon, onClick }: { title: string; label: string; icon?: ReactNode; onClick: () => void }) {
     return (
         <Tooltip title={title} placement="top" mouseEnterDelay={0.2} color="#ffffff" styles={{ root: { color: "#242529", boxShadow: "0 8px 24px rgba(15,23,42,.16)", fontSize: 13, fontWeight: 500 } }}>
             <button type="button" className="group relative flex h-12 items-center whitespace-nowrap px-1.5" onClick={onClick} aria-label={title}>

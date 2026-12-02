@@ -246,6 +246,7 @@ export default {
         miniMapClose: "关闭小地图",
         resetView: "重置视图",
         fitAll: "适配全部",
+        align: { left: "左对齐", centerX: "水平居中", right: "右对齐", top: "顶对齐", centerY: "垂直居中", bottom: "底对齐", horizontal: "水平等距", vertical: "垂直等距" },
         errorBoundary: { title: "画布渲染出错", description: "某个节点渲染失败，画布已被保护。可以先重试，仍失败请刷新页面。", retry: "重试" },
         backupExport: "备份导出",
         contextMenu: { nodeOps: "节点操作", contentOps: "内容操作" },
