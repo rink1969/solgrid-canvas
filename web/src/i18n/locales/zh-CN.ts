@@ -246,6 +246,7 @@ export default {
         miniMapClose: "关闭小地图",
         resetView: "重置视图",
         fitAll: "适配全部",
+        backupExport: "备份导出",
         contextMenu: { nodeOps: "节点操作", contentOps: "内容操作" },
         zoom: "放大/缩小画布",
         agentConnected: "本地 Agent 已连接",

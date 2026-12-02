@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { App, Button } from "antd";
-import { Download, FileUp, Plus, Trash2 } from "lucide-react";
+import { Archive, Download, FileUp, Plus, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { readZip } from "@/lib/zip";
@@ -109,6 +109,9 @@ export default function CanvasPage() {
                                 {t("canvas.deleteAll")}
                             </Button>
                         ) : null}
+                        <Button disabled={!hydrated || !projects.length} icon={<Archive className="size-4" />} onClick={() => void exportCanvasProjects(projects, `${t("canvas.title")}-backup-${new Date().toISOString().slice(0, 10)}`)}>
+                            {t("canvas.backupExport")}
+                        </Button>
                         <Button disabled={!hydrated} icon={<Trash2 className="size-4" />} onClick={() => setTrashOpen(true)}>
                             {t("canvas.trash.open")}
                         </Button>

@@ -246,6 +246,7 @@ export default {
         miniMapClose: "Close minimap",
         resetView: "Reset view",
         fitAll: "Fit all",
+        backupExport: "Backup export",
         contextMenu: { nodeOps: "Node actions", contentOps: "Content actions" },
         zoom: "Zoom canvas",
         agentConnected: "Local Agent connected",
