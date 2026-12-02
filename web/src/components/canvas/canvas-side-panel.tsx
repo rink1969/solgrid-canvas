@@ -147,6 +147,7 @@ function CanvasNodesTab({ nodes, selectedNodeIds, onFocusNode, onPreviewNode, on
     const [keyword, setKeyword] = useState("");
     const [typeFilter, setTypeFilter] = useState<string>("all");
     const [selectMode, setSelectMode] = useState(false);
+    const [quickFilter, setQuickFilter] = useState<"all" | "selected" | "failed" | "running">("all");
     const [checked, setChecked] = useState<Set<string>>(new Set());
     const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
     const [exporting, setExporting] = useState(false);
@@ -155,8 +156,14 @@ function CanvasNodesTab({ nodes, selectedNodeIds, onFocusNode, onPreviewNode, on
 
     const filtered = useMemo(() => {
         const query = keyword.trim().toLowerCase();
-        return nodes.filter((node) => (typeFilter === "all" || node.type === typeFilter) && (!query || [node.title, node.metadata?.content, node.metadata?.prompt].filter(Boolean).join(" ").toLowerCase().includes(query)));
-    }, [nodes, keyword, typeFilter]);
+        return nodes.filter((node) => {
+            if (typeFilter !== "all" && node.type !== typeFilter) return false;
+            if (quickFilter === "selected" && !selectedNodeIds.has(node.id)) return false;
+            if (quickFilter === "failed" && node.metadata?.status !== "error") return false;
+            if (quickFilter === "running" && node.metadata?.status !== "loading") return false;
+            return !query || [node.title, node.metadata?.content, node.metadata?.prompt].filter(Boolean).join(" ").toLowerCase().includes(query);
+        });
+    }, [nodes, keyword, quickFilter, selectedNodeIds, typeFilter]);
     const treeRows = useMemo(() => {
         const filteredIds = new Set(filtered.map((node) => node.id));
         const groups = new Set(nodes.filter((node) => node.type === CanvasNodeType.Group).map((node) => node.id));
@@ -249,8 +256,21 @@ function CanvasNodesTab({ nodes, selectedNodeIds, onFocusNode, onPreviewNode, on
                     {nodeViewMode === "grid" ? <Rows3 className="size-3.5" /> : <LayoutGrid className="size-3.5" />}
                 </button>
             </div>
-            <div className="px-3 pb-2.5">
+            <div className="px-3 pb-2">
                 <Input size="small" allowClear prefix={<Search className="size-3.5 text-stone-400" />} placeholder={t("canvas.sidePanel.searchNodes")} value={keyword} onChange={(e) => setKeyword(e.target.value)} />
+            </div>
+            <div className="flex flex-wrap gap-1 px-3 pb-2">
+                {(["all", "selected", "failed", "running"] as const).map((key) => (
+                    <button
+                        key={key}
+                        type="button"
+                        onClick={() => setQuickFilter(key)}
+                        className="rounded-full border px-2 py-0.5 text-[11px] transition"
+                        style={{ borderColor: quickFilter === key ? theme.toolbar.activeText : theme.node.stroke, background: quickFilter === key ? theme.toolbar.activeBg : "transparent", color: quickFilter === key ? theme.toolbar.activeText : theme.node.muted }}
+                    >
+                        {t(`canvas.sidePanel.filters.${key}`)}
+                    </button>
+                ))}
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
                 {nodeViewMode === "grid" ? (
