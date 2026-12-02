@@ -73,6 +73,19 @@ try {
 } catch (error) {
     log(`回收站清理失败：${error.message}`);
 }
+
+// 启动自检：损坏的 canvas.json 尝试从 .bak 回退，结果打到控制台
+try {
+    const issues = store.verifyProjects();
+    for (const issue of issues) {
+        if (issue.action === "restored") log(`项目 ${issue.projectId} 的 canvas.json 损坏，已从 .bak 恢复（${issue.detail}）`);
+        else if (issue.action === "corrupt") log(`项目 ${issue.projectId} 的 canvas.json 损坏且无可用备份，已保留 .corrupt 文件（${issue.detail}）`);
+        else if (issue.action === "missing") log(`项目 ${issue.projectId} 缺少 canvas.json`);
+        else if (issue.action === "geometry") log(`项目 ${issue.projectId}：${issue.detail}`);
+    }
+} catch (error) {
+    log(`启动自检失败：${error.message}`);
+}
 const clients = new Set(); // SSE 连接
 let catalogBuilding = false;
 const catalogWaiters = [];

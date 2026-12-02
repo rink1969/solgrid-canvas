@@ -11,6 +11,14 @@ export const FORMAT = "solgrid-canvas/1";
 const TO_JSON_CANVAS = { text: "text", image: "file", video: "file", audio: "file", group: "group", config: "text" };
 const FROM_JSON_CANVAS = { text: "text", file: "image", group: "group", link: "text" };
 
+function backupFile(file) {
+    try {
+        if (fs.existsSync(file)) fs.copyFileSync(file, `${file}.bak`);
+    } catch {
+        /* 备份失败不阻塞保存 */
+    }
+}
+
 function ensureDir(dir) {
     fs.mkdirSync(dir, { recursive: true });
 }
@@ -186,6 +194,9 @@ export function createStore(root) {
             edges: (Array.isArray(input.connections) ? input.connections : []).map(connectionToEdge),
         };
 
+        // 保留上一版：写坏/半截文件时可回退（.bak 只留一份，够了）
+        backupFile(path.join(dir, "project.json"));
+        backupFile(path.join(dir, "canvas.json"));
         writeJsonAtomic(path.join(dir, "project.json"), meta);
         writeJsonAtomic(path.join(dir, "canvas.json"), canvas);
         return { rev, stripped: counter.n, dir };
@@ -414,7 +425,52 @@ export function createStore(root) {
         return true;
     }
 
-    return { root, projectsDir, trashDir, listProjects, readProject, saveProject, deleteProject, trashProject, listTrash, restoreTrash, deleteTrash, purgeTrash, listSnapshots, createSnapshot, restoreSnapshot, deleteSnapshot, cleanupOrphanAssets };
+    // 启动自检：canvas.json 无法解析时尝试从 .bak 回退；坏文件保留为 .corrupt 供排查
+    function verifyProjects() {
+        ensureDir(projectsDir);
+        const issues = [];
+        for (const entry of fs.readdirSync(projectsDir, { withFileTypes: true })) {
+            if (!entry.isDirectory()) continue;
+            const canvasFile = path.join(projectsDir, entry.name, "canvas.json");
+            if (!fs.existsSync(canvasFile)) {
+                issues.push({ projectId: entry.name, action: "missing", detail: "缺少 canvas.json" });
+                continue;
+            }
+            let document = null;
+            let detail = "";
+            try {
+                const text = fs.readFileSync(canvasFile, "utf8");
+                if (!text.trim()) throw new Error("空文件");
+                document = JSON.parse(text);
+                if (!document || !Array.isArray(document.nodes)) throw new Error("缺少 nodes 数组");
+            } catch (error) {
+                detail = error.message;
+            }
+            if (document) {
+                const bad = document.nodes.filter((node) => !node || typeof node.id !== "string" || !Number.isFinite(node.x) || !Number.isFinite(node.y) || !Number.isFinite(node.width) || !Number.isFinite(node.height));
+                if (bad.length) issues.push({ projectId: entry.name, action: "geometry", detail: `${bad.length} 个节点几何字段异常` });
+                continue;
+            }
+            const bakFile = `${canvasFile}.bak`;
+            try {
+                const restored = JSON.parse(fs.readFileSync(bakFile, "utf8"));
+                if (!restored || !Array.isArray(restored.nodes)) throw new Error("备份文件不可用");
+                fs.copyFileSync(canvasFile, `${canvasFile}.corrupt`);
+                fs.copyFileSync(bakFile, canvasFile);
+                issues.push({ projectId: entry.name, action: "restored", detail });
+            } catch {
+                try {
+                    fs.copyFileSync(canvasFile, `${canvasFile}.corrupt`);
+                } catch {
+                    /* 忽略 */
+                }
+                issues.push({ projectId: entry.name, action: "corrupt", detail });
+            }
+        }
+        return issues;
+    }
+
+    return { root, projectsDir, trashDir, listProjects, readProject, saveProject, deleteProject, trashProject, listTrash, restoreTrash, deleteTrash, purgeTrash, listSnapshots, createSnapshot, restoreSnapshot, deleteSnapshot, verifyProjects, cleanupOrphanAssets };
 }
 
 export function hashId(text) {

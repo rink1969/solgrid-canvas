@@ -2,6 +2,9 @@
 
 ## Unreleased
 
++ [新增] 写入前保留 `project.json` / `canvas.json` 的上一版 `.bak`；daemon 启动自检发现 `canvas.json` 损坏时自动从 `.bak` 恢复，坏文件保留为 `.corrupt` 供排查。
++ [优化] 启动自检会报告节点几何字段异常的节点数量。
+
 + [新增] 版本历史：自动快照（每 5 分钟或 20 次写入，保留最近 50 份，存 `projects/<id>/.snapshots/`）+ 手动命名快照；顶栏「版本历史」可查看、回滚、删除，回滚前自动保存当前状态。
 
 + [新增] 项目回收站：删除画布改为整目录移入 `~/.solgrid-canvas/trash/`，可在画布列表的「回收站」里恢复或彻底删除；启动时自动清理超过 30 天（`CANVAS_TRASH_DAYS`）的条目。
