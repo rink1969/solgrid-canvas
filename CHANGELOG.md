@@ -1,6 +1,6 @@
 # CHANGELOG
 
-## Unreleased
+## 0.3.0 - 2026-12-03
 
 + [新增] 性能基线脚本 `scripts/perf-baseline.mjs`：500 节点项目的保存/读取/列举/批量移动/快照耗时（本机当前约 8/3/2/11/6 ms）。
 
