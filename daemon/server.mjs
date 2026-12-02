@@ -243,7 +243,19 @@ async function handle(req, res) {
     }
 
     if (pathname === "/health") {
-        sendJson(res, 200, { ok: true, version: VERSION, root: ROOT });
+        let projectCount = null;
+        let trashCount = null;
+        try {
+            projectCount = store.listProjects().length;
+        } catch {
+            /* 单个项目损坏不应让健康检查失败 */
+        }
+        try {
+            trashCount = store.listTrash().length;
+        } catch {
+            /* 忽略 */
+        }
+        sendJson(res, 200, { ok: true, version: VERSION, root: ROOT, pid: process.pid, uptimeSeconds: Math.round(process.uptime()), projects: projectCount, trash: trashCount });
         return;
     }
 
