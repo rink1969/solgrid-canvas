@@ -2,6 +2,8 @@
 
 ## Unreleased
 
++ [新增] 性能基线脚本 `scripts/perf-baseline.mjs`：500 节点项目的保存/读取/列举/批量移动/快照耗时（本机当前约 8/3/2/11/6 ms）。
+
 + [优化] 渲染性能（F2）：图片节点与侧栏缩略图改为 `loading="lazy"` + `decoding="async"`，大画布只解码进入视口的图片。
 
 + [新增] 分区节点（D3）：`zone` 类型（虚线边框 + 标题，可拖动/缩放，不参与组逻辑）；工具栏新增「分区」，MCP `add_node` 可直接创建；JSON Canvas 仍落标准 `group`，通过 `x-solgrid.nodeType` 保留语义。
