@@ -705,6 +705,16 @@ function InfiniteCanvasPage() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [projectLoaded]);
 
+    const commitHistoryEntry = useCallback(() => {
+        const current = createHistoryEntry();
+        const last = lastHistoryRef.current;
+        if (!last) return;
+        historyRef.current.past = [...historyRef.current.past.slice(-49), last];
+        historyRef.current.future = [];
+        setHistoryState({ canUndo: true, canRedo: false });
+        lastHistoryRef.current = current;
+    }, [createHistoryEntry]);
+
     useEffect(() => {
         if (!projectLoaded || applyingHistoryRef.current || historyPausedRef.current) return;
         const next = createHistoryEntry();
@@ -721,14 +731,8 @@ function InfiniteCanvasPage() {
 
         if (historyCommitTimerRef.current) clearTimeout(historyCommitTimerRef.current);
         historyCommitTimerRef.current = setTimeout(() => {
-            const current = createHistoryEntry();
-            const last = lastHistoryRef.current;
-            if (!last) return;
-            historyRef.current.past = [...historyRef.current.past.slice(-49), last];
-            historyRef.current.future = [];
-            setHistoryState({ canUndo: true, canRedo: false });
-            lastHistoryRef.current = current;
             historyCommitTimerRef.current = null;
+            commitHistoryEntry();
         }, 180);
 
         return () => {
@@ -737,7 +741,7 @@ function InfiniteCanvasPage() {
                 historyCommitTimerRef.current = null;
             }
         };
-    }, [activeChatId, backgroundMode, chatSessions, connections, createHistoryEntry, nodes, projectLoaded, showImageInfo]);
+    }, [activeChatId, backgroundMode, chatSessions, commitHistoryEntry, connections, createHistoryEntry, nodes, projectLoaded, showImageInfo]);
 
     useEffect(() => {
         if (!projectLoaded) return;
@@ -755,11 +759,17 @@ function InfiniteCanvasPage() {
         if (!projectLoaded || !currentProject) return;
         if (isNodeDragging || isNodeResizing) return;
         if (currentProject.nodes === nodesRef.current && currentProject.connections === connectionsRef.current) return;
+        // 远端批次前先提交用户上一步，避免 Agent 改动与用户操作合并成一步历史
+        if (historyCommitTimerRef.current) {
+            clearTimeout(historyCommitTimerRef.current);
+            historyCommitTimerRef.current = null;
+            commitHistoryEntry();
+        }
         applyingRemoteRef.current = true;
         setNodes(currentProject.nodes);
         setConnections(currentProject.connections);
         setSelectedNodeIds((prev) => new Set([...prev].filter((id) => currentProject.nodes.some((node) => node.id === id))));
-    }, [currentProject, projectLoaded, isNodeDragging, isNodeResizing]);
+    }, [commitHistoryEntry, currentProject, projectLoaded, isNodeDragging, isNodeResizing]);
 
     useEffect(() => {
         if (!dialogNodeId) setNodeImageSettingsOpen(false);

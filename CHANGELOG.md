@@ -2,6 +2,8 @@
 
 ## Unreleased
 
++ [优化] Agent 写入的撤销粒度（E3）：远端批次应用前先提交本地待定历史，Agent 一次写入独立成一步；撤销 Agent 改动不会连带回退用户刚做的操作。
+
 + [新增] Agent 视口分离（E1/D37）：MCP `canvas_set_viewport` 只广播 `agent.viewport`，前端临时应用并跳过持久化；Agent 不再需要改项目 viewport 就能把用户带到目标位置。
 
 + [新增] `apply_ops` 幂等键与失败定位（E4）：同一 `idempotencyKey` 10 分钟内只生效一次（返回 `deduped`），失败返回 `failedOpIndex` / `opType` / `opId`；MCP `canvas_apply_ops` 支持 `idempotencyKey`。
