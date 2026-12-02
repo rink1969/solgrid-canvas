@@ -6,6 +6,8 @@ import fs from "node:fs";
 import path from "node:path";
 
 export const FORMAT = "solgrid-canvas/1";
+// 项目数据格式版本：后续结构变更时递增，并按版本做迁移
+export const SCHEMA_VERSION = 1;
 
 // 画布节点类型 → JSON Canvas 的四种标准类型
 const TO_JSON_CANVAS = { text: "text", image: "file", video: "file", audio: "file", group: "group", config: "text" };
@@ -138,6 +140,10 @@ export function createStore(root) {
         const meta = readJson(path.join(dir, "project.json"));
         const canvas = readJson(path.join(dir, "canvas.json"));
         if (!meta || !canvas) return null;
+        const schemaVersion = Number(meta.schemaVersion) || 1;
+        if (schemaVersion > SCHEMA_VERSION) {
+            throw Object.assign(new Error(`项目 ${id} 使用更高版本的数据格式 v${schemaVersion}，请升级 solgrid-canvas`), { code: "schema_too_new" });
+        }
         const ext = canvas["x-solgrid"] || {};
         return {
             id: meta.id,
@@ -160,8 +166,12 @@ export function createStore(root) {
         const projects = [];
         for (const entry of fs.readdirSync(projectsDir, { withFileTypes: true })) {
             if (!entry.isDirectory()) continue;
-            const project = readProject(entry.name);
-            if (project) projects.push(project);
+            try {
+                const project = readProject(entry.name);
+                if (project) projects.push(project);
+            } catch {
+                // 损坏或更高版本的项目在列表里跳过，不影响其它画布
+            }
         }
         projects.sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
         return projects;
@@ -180,6 +190,7 @@ export function createStore(root) {
 
         const meta = {
             id,
+            schemaVersion: SCHEMA_VERSION,
             title: String(input.title || "未命名画布"),
             createdAt: input.createdAt || previous?.createdAt || now,
             updatedAt: input.updatedAt || now,
