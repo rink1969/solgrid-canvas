@@ -246,6 +246,7 @@ export default {
         miniMapClose: "Close minimap",
         resetView: "Reset view",
         fitAll: "Fit all",
+        errorBoundary: { title: "Canvas failed to render", description: "A node threw while rendering. Retry, or refresh the page if it persists.", retry: "Retry" },
         backupExport: "Backup export",
         contextMenu: { nodeOps: "Node actions", contentOps: "Content actions" },
         zoom: "Zoom canvas",

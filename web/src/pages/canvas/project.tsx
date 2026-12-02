@@ -47,6 +47,7 @@ import { CanvasNodePromptPanel, type CanvasNodeGenerationMode } from "@/componen
 import { CanvasHistoryDialog } from "@/components/canvas/canvas-history-dialog";
 import { CanvasSearch } from "@/components/canvas/canvas-search";
 import { CanvasLayoutCheckDialog } from "@/components/canvas/canvas-layout-check-dialog";
+import { CanvasErrorBoundary } from "@/components/canvas/canvas-error-boundary";
 import { CanvasToolbar } from "@/components/canvas/canvas-toolbar";
 import { AssetPickerModal, type InsertAssetPayload } from "@/components/canvas/asset-picker-modal";
 import { CanvasSidePanel } from "@/components/canvas/canvas-side-panel";
@@ -3968,6 +3969,7 @@ function InfiniteCanvasPage() {
                     />
                 ) : null}
 
+                <CanvasErrorBoundary title={t("canvas.errorBoundary.title")} description={t("canvas.errorBoundary.description")} retryLabel={t("canvas.errorBoundary.retry")}>
                 <InfiniteCanvas
                     containerRef={containerRef}
                     viewport={viewport}
@@ -4087,6 +4089,7 @@ function InfiniteCanvasPage() {
                         />
                     ) : null}
                 </InfiniteCanvas>
+                </CanvasErrorBoundary>
 
                 {referencePickerNodeId ? <button type="button" className="absolute left-1/2 top-4 z-[90] -translate-x-1/2 rounded-full border px-4 py-2 text-sm font-medium shadow-lg backdrop-blur" style={{ background: theme.toolbar.panel, borderColor: theme.toolbar.border }} onClick={exitNodeReferenceSelection}>{t("canvas.references.selectingHint")}</button> : null}
 

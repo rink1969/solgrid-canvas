@@ -246,6 +246,7 @@ export default {
         miniMapClose: "关闭小地图",
         resetView: "重置视图",
         fitAll: "适配全部",
+        errorBoundary: { title: "画布渲染出错", description: "某个节点渲染失败，画布已被保护。可以先重试，仍失败请刷新页面。", retry: "重试" },
         backupExport: "备份导出",
         contextMenu: { nodeOps: "节点操作", contentOps: "内容操作" },
         zoom: "放大/缩小画布",
