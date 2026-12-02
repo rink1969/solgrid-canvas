@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ChangeEvent as ReactChangeEvent, DragEvent as ReactDragEvent, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Group, Video } from "lucide-react";
+import { Eye, Group, Video } from "lucide-react";
 import { saveAs } from "file-saver";
 import { useTranslation } from "react-i18next";
 
@@ -310,6 +310,26 @@ function InfiniteCanvasPage() {
     const [isMiniMapOpen, setIsMiniMapOpen] = useState(false);
     const [backgroundMode, setBackgroundMode] = useState<CanvasBackgroundMode>("lines");
     const [showImageInfo, setShowImageInfo] = useState(false);
+    // 浏览模式：纯前端门，只拦 UI 写操作，不阻 MCP/Agent 写入（S02）
+    const [browseMode, setBrowseMode] = useState(false);
+    const browseModeRef = useRef(false);
+    const toggleBrowseMode = useCallback(() => setBrowseMode((current) => !current), []);
+    useEffect(() => {
+        browseModeRef.current = browseMode;
+        if (!browseMode) return;
+        setSelectedConnectionId(null);
+        setContextMenu(null);
+        setNodeCreatePosition(null);
+        setDialogNodeId(null);
+        setInfoNodeId(null);
+        setCropNodeId(null);
+        setMaskEditNodeId(null);
+        setAngleNodeId(null);
+        setPreviewNodeId(null);
+        setSelectionBox(null);
+        setConnecting(null);
+        setPendingConnectionCreate(null);
+    }, [browseMode]);
     const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
     const [assetPickerOpen, setAssetPickerOpen] = useState(false);
     const [projectLoaded, setProjectLoaded] = useState(false);
@@ -988,6 +1008,7 @@ function InfiniteCanvasPage() {
 
     const createNode = useCallback(
         (type: CanvasNodeTypeId, position?: Position) => {
+            if (browseModeRef.current) return;
             const targetPosition = position || getOpenNodePosition();
             const configMetadata =
                 type === CanvasNodeType.Config
@@ -1020,6 +1041,10 @@ function InfiniteCanvasPage() {
 
     const deleteNodes = useCallback(
         (ids: Set<string>) => {
+            if (browseModeRef.current) {
+                message.info(t("canvas.browse.readOnlyHint"));
+                return;
+            }
             if (!ids.size) return;
             // 锁定几何的节点不允许删除；给出可见原因，而不是静默忽略
             const lockedIds = new Set(nodesRef.current.filter((node) => ids.has(node.id) && node.metadata?.locked).map((node) => node.id));
@@ -1193,6 +1218,7 @@ function InfiniteCanvasPage() {
     }, []);
 
     const pasteCopiedNodes = useCallback(() => {
+        if (browseModeRef.current) return false;
         const clipboard = clipboardRef.current;
         if (!clipboard?.nodes.length) return false;
 
@@ -1332,6 +1358,7 @@ function InfiniteCanvasPage() {
     }, []);
 
     const undoCanvas = useCallback(() => {
+        if (browseModeRef.current) return;
         const previous = historyRef.current.past.pop();
         const current = lastHistoryRef.current;
         if (!previous || !current) return;
@@ -1340,6 +1367,7 @@ function InfiniteCanvasPage() {
     }, [applyHistory]);
 
     const redoCanvas = useCallback(() => {
+        if (browseModeRef.current) return;
         const next = historyRef.current.future.pop();
         const current = lastHistoryRef.current;
         if (!next || !current) return;
@@ -1437,6 +1465,8 @@ function InfiniteCanvasPage() {
     );
 
     const handleNodeMouseDown = useCallback((event: ReactMouseEvent, nodeId: string) => {
+        // 浏览模式只允许选中/查看，不进入拖动
+        if (browseModeRef.current) return;
         event.stopPropagation();
         // Capture already selected the node; this only starts dragging, with a fallback selection if capture did not run.
         const currentNodes = nodesRef.current;
@@ -1734,6 +1764,7 @@ function InfiniteCanvasPage() {
     );
 
     const pasteSystemClipboard = useCallback(async () => {
+        if (browseModeRef.current) return;
         if (!navigator.clipboard) return;
 
         const items = await navigator.clipboard.read();
@@ -1758,6 +1789,22 @@ function InfiniteCanvasPage() {
             if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement || target?.closest("[contenteditable='true'],[data-canvas-no-zoom],[data-canvas-shortcuts-ignore]")) return;
 
             const key = event.key.toLowerCase();
+            if (event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey && key === "l") {
+                event.preventDefault();
+                toggleBrowseMode();
+                return;
+            }
+            if (browseModeRef.current) {
+                if (event.key === "Escape") {
+                    event.preventDefault();
+                    setBrowseMode(false);
+                    setSelectedNodeIds(new Set());
+                    return;
+                }
+                const writeModifier = event.metaKey || event.ctrlKey;
+                if (event.key === "Delete" || event.key === "Backspace" || (writeModifier && ["z", "y", "v", "g"].includes(key))) event.preventDefault();
+                return;
+            }
             const isModifierShortcut = event.metaKey || event.ctrlKey;
 
             if (isModifierShortcut && key === "c" && window.getSelection()?.toString()) return;
@@ -1842,6 +1889,7 @@ function InfiniteCanvasPage() {
 
     const handleConnectStart = useCallback(
         (event: ReactMouseEvent, nodeId: string, handleType: "source" | "target") => {
+            if (browseModeRef.current) return;
             event.stopPropagation();
             setMouseWorld(screenToCanvas(event.clientX, event.clientY));
             setConnecting({ nodeId, handleType });
@@ -2373,6 +2421,7 @@ function InfiniteCanvasPage() {
     }, []);
 
     const handleUploadRequest = useCallback((nodeId?: string, position?: Position) => {
+        if (browseModeRef.current) return;
         uploadTargetRef.current = { nodeId, position };
         imageInputRef.current?.click();
     }, []);
@@ -2511,6 +2560,7 @@ function InfiniteCanvasPage() {
 
     const handleDrop = useCallback(
         (event: ReactDragEvent<HTMLDivElement>) => {
+            if (browseModeRef.current) return;
             event.preventDefault();
             const files = Array.from(event.dataTransfer.files).filter(
                 (item) => item.type.startsWith("image/") || item.type.startsWith("video/") || isAudioFile(item),
@@ -2554,6 +2604,7 @@ function InfiniteCanvasPage() {
     // solgrid 生成：节点选了 {provider, endpoint} 时走这里，由 daemon 排队调用平台
     const runSolgridGeneration = useCallback(
         async (sourceNode: CanvasNodeData, mode: "image" | "video" | "audio", prompt: string, tool: { provider: string; endpoint: string }) => {
+            if (browseModeRef.current) return;
             const nodeId = sourceNode.id;
             const provider = tool.provider;
             const endpoint = tool.endpoint;
@@ -2804,6 +2855,7 @@ function InfiniteCanvasPage() {
 
     const handleGenerateNode = useCallback(
         async (nodeId: string, mode: CanvasNodeGenerationMode, prompt: string) => {
+            if (browseModeRef.current) return;
             const sourceNode = nodesRef.current.find((node) => node.id === nodeId);
             // 文本节点没有 Solgrid 端点：交给本地 Agent 生成，由 Agent 通过 canvas_write_text 回写
             if (mode === "text" && sourceNode?.type === CanvasNodeType.Text) {
@@ -3584,6 +3636,7 @@ function InfiniteCanvasPage() {
 
     const handleAssetInsert = useCallback(
         (payload: InsertAssetPayload) => {
+            if (browseModeRef.current) return;
             if (payload.kind === "text") {
                 insertAssistantText(payload.content, payload.title);
             } else if (payload.kind === "video") {
@@ -3807,6 +3860,7 @@ function InfiniteCanvasPage() {
                         <CanvasNode
                             key={node.id}
                             data={node}
+                            readOnly={browseMode}
                             scale={viewport.k}
                             isSelected={selectedNodeIds.has(node.id)}
                             isRelated={relatedHighlight.nodeIds.has(node.id)}
@@ -3814,7 +3868,7 @@ function InfiniteCanvasPage() {
                             isConnectionTarget={connectionTargetNodeId === node.id}
                             isConnecting={Boolean(connectingParams)}
                             referenceSelectionState={!referencePickerNodeId ? undefined : node.id === referencePickerNodeId ? "target" : referenceConnectedNodeIds.has(node.id) || !isCanvasReferenceNode(node, nodes) ? "disabled" : "available"}
-                            showPanel={!isNodeResizing && dialogNodeId === node.id && !selectionBox && !getNodeDefinition(node.type)?.hidePanel}
+                            showPanel={!browseMode && !isNodeResizing && dialogNodeId === node.id && !selectionBox && !getNodeDefinition(node.type)?.hidePanel}
                             groupChildCount={groupChildCountById.get(node.id) || 0}
                             isGroupDropTarget={dropTargetGroupId === node.id}
                             batchExpanded={expandedBatchNodeIds.has(node.id)}
@@ -3862,7 +3916,7 @@ function InfiniteCanvasPage() {
                         </svg>
                     ) : null}
                     {pendingConnectionCreate ? <ConnectionCreateMenu pending={pendingConnectionCreate} scale={viewport.k} onCreate={(type) => createConnectedNode(type, pendingConnectionCreate)} onClose={cancelPendingConnectionCreate} /> : null}
-                    {nodeCreatePosition ? (
+                    {nodeCreatePosition && !browseMode ? (
                         <NodeCreateMenu
                             position={nodeCreatePosition}
                             scale={viewport.k}
@@ -3900,6 +3954,7 @@ function InfiniteCanvasPage() {
 
                 <CanvasNodeHoverToolbar
                     node={isNodeDragging || isNodeResizing || nodeImageSettingsOpen || Boolean(referencePickerNodeId) || expandedBatchNodeIds.has(toolbarNode?.id || "") ? null : toolbarNode}
+                    readOnly={browseMode}
                     viewport={viewport}
                     extraTools={toolbarNode ? buildNodeToolbarItems(toolbarNode) : undefined}
                     onKeep={keepNodeToolbar}
@@ -3931,7 +3986,7 @@ function InfiniteCanvasPage() {
                     <CanvasSelectionToolbar
                         nodes={selectedNodes}
                         viewport={viewport}
-                        showToolbar={!isNodeDragging && !isNodeResizing}
+                        showToolbar={!browseMode && !isNodeDragging && !isNodeResizing}
                         canGroup={canGroupSelection}
                         canUngroup={canUngroupSelection}
                         onGroup={groupSelection}
@@ -3939,8 +3994,19 @@ function InfiniteCanvasPage() {
                     />
                 ) : null}
 
+                {browseMode ? (
+                    <div className="pointer-events-auto absolute left-1/2 top-4 z-[70] flex -translate-x-1/2 items-center gap-2 rounded-full border px-3 py-1.5 text-xs shadow-lg backdrop-blur" style={{ background: theme.toolbar.panel, borderColor: theme.toolbar.border, color: theme.node.text }}>
+                        <Eye className="size-3.5" />
+                        <span>{t("canvas.browse.active")}</span>
+                        <button type="button" className="rounded-full px-2 py-0.5" style={{ background: theme.toolbar.activeBg, color: theme.toolbar.activeText }} onClick={() => setBrowseMode(false)}>
+                            {t("canvas.browse.exit")}
+                        </button>
+                    </div>
+                ) : null}
                 <CanvasToolbar
                     selectedCount={selectedNodeIds.size}
+                    readOnly={browseMode}
+                    onToggleReadOnly={toggleBrowseMode}
                     canvasTool={canvasTool}
                     onFocusSelected={focusSelectedNode}
                     canUndo={historyState.canUndo}
@@ -3975,6 +4041,7 @@ function InfiniteCanvasPage() {
 
                 {contextMenu ? (
                     <CanvasNodeContextMenu
+                        readOnly={browseMode}
                         menu={contextMenu}
                         canCaptureVideoFrame={contextMenuNode?.type === CanvasNodeType.Video && Boolean(contextMenuNode.metadata?.content)}
                         canGroup={contextMenu.type === "node" && canGroupSelection}

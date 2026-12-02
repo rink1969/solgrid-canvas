@@ -8,7 +8,7 @@ import { useThemeStore } from "@/stores/use-theme-store";
 import type { ContextMenuState } from "@/types/canvas";
 import type { VideoFramePosition } from "@/lib/canvas/canvas-video-frame";
 
-export function CanvasNodeContextMenu({ menu, canCaptureVideoFrame, canGroup, canUngroup, locked = false, onClose, onCaptureVideoFrame, onDuplicate, onGroup, onUngroup, onToggleLock, onSendToAgent, onDelete }: { menu: ContextMenuState; canCaptureVideoFrame: boolean; canGroup?: boolean; canUngroup?: boolean; locked?: boolean; onClose: () => void; onCaptureVideoFrame: (position: VideoFramePosition) => void; onDuplicate: () => void; onGroup?: () => void; onUngroup?: () => void; onToggleLock?: () => void; onSendToAgent?: () => void; onDelete: () => void }) {
+export function CanvasNodeContextMenu({ menu, canCaptureVideoFrame, canGroup, canUngroup, locked = false, onClose, onCaptureVideoFrame, onDuplicate, onGroup, onUngroup, onToggleLock, onSendToAgent, onDelete, readOnly = false }: { menu: ContextMenuState; canCaptureVideoFrame: boolean; canGroup?: boolean; canUngroup?: boolean; locked?: boolean; onClose: () => void; onCaptureVideoFrame: (position: VideoFramePosition) => void; onDuplicate: () => void; onGroup?: () => void; onUngroup?: () => void; onToggleLock?: () => void; onSendToAgent?: () => void; onDelete: () => void; readOnly?: boolean }) {
     const { t } = useTranslation();
     const theme = canvasThemes[useThemeStore((state) => state.theme)];
 
@@ -28,7 +28,7 @@ export function CanvasNodeContextMenu({ menu, canCaptureVideoFrame, canGroup, ca
             style={{ left: menu.x, top: menu.y, background: theme.toolbar.panel, borderColor: theme.toolbar.border, color: theme.node.text }}
             onPointerDown={(event) => event.stopPropagation()}
         >
-            {canCaptureVideoFrame ? (
+            {canCaptureVideoFrame && !readOnly ? (
                 <>
                     <MenuButton icon={<BetweenHorizontalStart className="size-4" />} label={t("canvas.videoFrames.first")} onClick={() => onCaptureVideoFrame("first")} />
                     <MenuButton icon={<GalleryHorizontalEnd className="size-4" />} label={t("canvas.videoFrames.last")} onClick={() => onCaptureVideoFrame("last")} />
@@ -36,13 +36,13 @@ export function CanvasNodeContextMenu({ menu, canCaptureVideoFrame, canGroup, ca
                     <div className="my-1 border-t" style={{ borderColor: theme.toolbar.border }} />
                 </>
             ) : null}
-            {menu.type === "node" && canGroup ? <MenuButton icon={<Group className="size-4" />} label={t("canvas.nodeToolbar.group")} onClick={onGroup} /> : null}
-            {menu.type === "node" && canUngroup ? <MenuButton icon={<Ungroup className="size-4" />} label={t("canvas.nodeToolbar.ungroup")} onClick={onUngroup} /> : null}
-            {menu.type === "node" ? <MenuButton icon={<Plus className="size-4" />} label={t("canvas.controls.duplicate")} onClick={onDuplicate} /> : null}
-            {menu.type === "node" && onToggleLock ? (
+            {menu.type === "node" && !readOnly && canGroup ? <MenuButton icon={<Group className="size-4" />} label={t("canvas.nodeToolbar.group")} onClick={onGroup} /> : null}
+            {menu.type === "node" && !readOnly && canUngroup ? <MenuButton icon={<Ungroup className="size-4" />} label={t("canvas.nodeToolbar.ungroup")} onClick={onUngroup} /> : null}
+            {menu.type === "node" && !readOnly ? <MenuButton icon={<Plus className="size-4" />} label={t("canvas.controls.duplicate")} onClick={onDuplicate} /> : null}
+            {menu.type === "node" && !readOnly && onToggleLock ? (
                 <MenuButton icon={locked ? <LockOpen className="size-4" /> : <Lock className="size-4" />} label={t(locked ? "canvas.node.unlock" : "canvas.node.lock")} onClick={onToggleLock} />
             ) : null}
-            <MenuButton icon={<Trash2 className="size-4" />} label={t("canvas.controls.delete")} onClick={onDelete} danger disabled={menu.type === "node" && locked} title={menu.type === "node" && locked ? t("canvas.node.lockedDeleteReason") : undefined} />
+            {!readOnly ? <MenuButton icon={<Trash2 className="size-4" />} label={t("canvas.controls.delete")} onClick={onDelete} danger disabled={menu.type === "node" && locked} title={menu.type === "node" && locked ? t("canvas.node.lockedDeleteReason") : undefined} /> : null}
             {menu.type === "node" && onSendToAgent ? (
                 <>
                     <div className="my-1 border-t" style={{ borderColor: theme.toolbar.border }} />

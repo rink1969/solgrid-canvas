@@ -60,6 +60,8 @@ type CanvasNodeProps = {
     onViewImage?: (node: CanvasNodeData, imageId?: string) => void;
     onSelectReference?: (nodeId: string) => void;
     onContextMenu: (event: React.MouseEvent, nodeId: string) => void;
+    // 浏览/只读模式：禁用一切写操作（拖动/缩放/编辑/改名），查看与播放保留
+    readOnly?: boolean;
 };
 
 type NodeContentRendererProps = {
@@ -126,6 +128,7 @@ export const CanvasNode = React.memo(function CanvasNode({
     onViewImage,
     onSelectReference,
     onContextMenu,
+    readOnly = false,
 }: CanvasNodeProps) {
     const theme = canvasThemes[useThemeStore((state) => state.theme)];
     const { t } = useTranslation();
@@ -169,6 +172,11 @@ export const CanvasNode = React.memo(function CanvasNode({
     // 输入法组字期间/刚结束时的 Enter 是"选词"，不能当成"改完标题"
     const titleComposingRef = useRef(false);
     const titleCompositionEndRef = useRef(0);
+    useEffect(() => {
+        if (!readOnly) return;
+        setIsEditingTitle(false);
+        setIsEditingContent(false);
+    }, [readOnly]);
     const resizeRef = useRef({
         isResizing: false,
         corner: "bottom-right" as ResizeCorner,
@@ -290,7 +298,7 @@ export const CanvasNode = React.memo(function CanvasNode({
     }, [data.id, handleResizeMove, onResizeEnd]);
 
     const handleResizeMouseDown = (event: React.MouseEvent, corner: ResizeCorner) => {
-        if (isLocked) return;
+        if (isLocked || readOnly) return;
         event.stopPropagation();
         event.preventDefault();
         onResizeStart(data.id);
@@ -385,6 +393,7 @@ export const CanvasNode = React.memo(function CanvasNode({
                             style={{ color: theme.node.text }}
                             title={t("canvas.node.renameHint")}
                             onDoubleClick={(event) => {
+                                if (readOnly) return;
                                 event.stopPropagation();
                                 setIsEditingTitle(true);
                             }}
@@ -413,6 +422,13 @@ export const CanvasNode = React.memo(function CanvasNode({
                 onDoubleClick={(event) => {
                     if (referenceSelectionState) {
                         event.stopPropagation();
+                        return;
+                    }
+                    if (readOnly) {
+                        if ((data.type === CanvasNodeType.Image && hasImageContent) || (data.type === CanvasNodeType.Video && hasVideoContent)) {
+                            event.stopPropagation();
+                            onViewImage?.(data);
+                        }
                         return;
                     }
                     if (definition?.onDoubleClick && pluginContext) {
@@ -494,10 +510,10 @@ export const CanvasNode = React.memo(function CanvasNode({
                     </div>
                 ) : null}
 
-                {!referenceSelectionState && !isLocked ? <ResizeHandle corner="top-left" onMouseDown={handleResizeMouseDown} /> : null}
-                {!referenceSelectionState && !isLocked ? <ResizeHandle corner="top-right" onMouseDown={handleResizeMouseDown} /> : null}
-                {!referenceSelectionState && !isLocked ? <ResizeHandle corner="bottom-left" onMouseDown={handleResizeMouseDown} /> : null}
-                {!referenceSelectionState && !isLocked ? <ResizeHandle corner="bottom-right" onMouseDown={handleResizeMouseDown} /> : null}
+                {!referenceSelectionState && !isLocked && !readOnly ? <ResizeHandle corner="top-left" onMouseDown={handleResizeMouseDown} /> : null}
+                {!referenceSelectionState && !isLocked && !readOnly ? <ResizeHandle corner="top-right" onMouseDown={handleResizeMouseDown} /> : null}
+                {!referenceSelectionState && !isLocked && !readOnly ? <ResizeHandle corner="bottom-left" onMouseDown={handleResizeMouseDown} /> : null}
+                {!referenceSelectionState && !isLocked && !readOnly ? <ResizeHandle corner="bottom-right" onMouseDown={handleResizeMouseDown} /> : null}
             </div>
 
             {!referenceSelectionState && !isGroup ? <ConnectionHandleDot side="left" visible={hovered || isSelected || isConnecting} onMouseDown={(event) => onConnectStart(event, data.id, "target")} /> : null}
