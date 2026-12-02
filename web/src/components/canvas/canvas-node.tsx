@@ -558,7 +558,18 @@ const nodeContentRenderers = {
     [CanvasNodeType.Video]: VideoNodeContent,
     [CanvasNodeType.Audio]: AudioNodeContent,
     [CanvasNodeType.Group]: GroupNodeContent,
+    [CanvasNodeType.Zone]: ZoneNodeContent,
 } satisfies Record<CanvasNodeType, (props: NodeContentRendererProps) => ReactNode>;
+
+function ZoneNodeContent({ node, theme }: NodeContentRendererProps) {
+    return (
+        <div className="flex h-full w-full flex-col rounded-[inherit] border-2 border-dashed" style={{ borderColor: theme.node.stroke }}>
+            <span className="px-3 py-2 text-xs font-medium opacity-60" style={{ color: theme.node.text }}>
+                {node.title || "分区"}
+            </span>
+        </div>
+    );
+}
 
 function GroupNodeContent({ node, theme, groupChildCount }: NodeContentRendererProps) {
     const { t } = useTranslation();
