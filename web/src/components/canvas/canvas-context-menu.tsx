@@ -36,6 +36,7 @@ export function CanvasNodeContextMenu({ menu, canCaptureVideoFrame, canGroup, ca
                     <div className="my-1 border-t" style={{ borderColor: theme.toolbar.border }} />
                 </>
             ) : null}
+            {menu.type === "node" ? <div className="px-3 pb-1 pt-2 text-[10px] uppercase tracking-wide opacity-40">{t("canvas.contextMenu.nodeOps")}</div> : null}
             {menu.type === "node" && !readOnly && canGroup ? <MenuButton icon={<Group className="size-4" />} label={t("canvas.nodeToolbar.group")} onClick={onGroup} /> : null}
             {menu.type === "node" && !readOnly && canUngroup ? <MenuButton icon={<Ungroup className="size-4" />} label={t("canvas.nodeToolbar.ungroup")} onClick={onUngroup} /> : null}
             {menu.type === "node" && !readOnly ? <MenuButton icon={<Plus className="size-4" />} label={t("canvas.controls.duplicate")} onClick={onDuplicate} /> : null}
@@ -43,6 +44,7 @@ export function CanvasNodeContextMenu({ menu, canCaptureVideoFrame, canGroup, ca
                 <MenuButton icon={locked ? <LockOpen className="size-4" /> : <Lock className="size-4" />} label={t(locked ? "canvas.node.unlock" : "canvas.node.lock")} onClick={onToggleLock} />
             ) : null}
             {!readOnly ? <MenuButton icon={<Trash2 className="size-4" />} label={t("canvas.controls.delete")} onClick={onDelete} danger disabled={menu.type === "node" && locked} title={menu.type === "node" && locked ? t("canvas.node.lockedDeleteReason") : undefined} /> : null}
+            {menu.type === "node" && onSendToAgent ? <div className="px-3 pb-1 pt-2 text-[10px] uppercase tracking-wide opacity-40">{t("canvas.contextMenu.contentOps")}</div> : null}
             {menu.type === "node" && onSendToAgent ? (
                 <>
                     <div className="my-1 border-t" style={{ borderColor: theme.toolbar.border }} />

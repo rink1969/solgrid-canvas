@@ -72,6 +72,10 @@ export function CanvasZoomControls({ scale, onScaleChange, onReset, onFitAll, is
                     <Shortcut label="Ctrl / Cmd + C / V" value={t("canvas.shortcut.copyPasteNodes")} />
                     <Shortcut label="Ctrl / Cmd + G" value={t("canvas.shortcut.group")} />
                     <Shortcut label="Ctrl / Cmd + Shift + G" value={t("canvas.shortcut.ungroup")} />
+                    <Shortcut label="Shift + L" value={t("canvas.shortcut.browse")} />
+                    <Shortcut label="Ctrl / Cmd + F" value={t("canvas.shortcut.search")} />
+                    <Shortcut label="Ctrl / Cmd + Z / Y" value={t("canvas.shortcut.undoRedo")} />
+                    <Shortcut label={t("canvas.shortcut.rightClick")} value={t("canvas.shortcut.lockNode")} />
                     <Shortcut label="Delete / Backspace" value={t("canvas.shortcut.delete")} />
                 </div>
             </Modal>
