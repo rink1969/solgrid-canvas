@@ -66,6 +66,13 @@ function resolveToken() {
 
 const TOKEN = resolveToken();
 const store = createStore(ROOT);
+const TRASH_DAYS = Math.max(1, Number(process.env.CANVAS_TRASH_DAYS) || 30);
+try {
+    const purged = store.purgeTrash(TRASH_DAYS);
+    if (purged) log(`回收站清理：删除 ${purged} 个超过 ${TRASH_DAYS} 天的项目`);
+} catch (error) {
+    log(`回收站清理失败：${error.message}`);
+}
 const clients = new Set(); // SSE 连接
 let catalogBuilding = false;
 const catalogWaiters = [];
@@ -752,6 +759,30 @@ async function handle(req, res) {
         return;
     }
 
+    // ---- 回收站：删除的项目可恢复；彻底删除走这里 ----
+    if (pathname === "/api/trash" && req.method === "GET") {
+        return sendJson(res, 200, { entries: store.listTrash() });
+    }
+    const trashItem = pathname.match(/^\/api\/trash\/([0-9]+-[A-Za-z0-9_-]{1,64})(?:\/restore)?$/);
+    if (trashItem) {
+        if (!isBrowserRequest(req)) return sendJson(res, 403, { error: "confirmation_required", message: "回收站操作只能在画布 UI 进行" });
+        const isRestore = pathname.endsWith("/restore");
+        if (req.method === "POST" && isRestore) {
+            try {
+                const project = store.restoreTrash(trashItem[1]);
+                if (!project) return sendJson(res, 404, { error: "not_found" });
+                return sendJson(res, 200, { ok: true, project });
+            } catch (error) {
+                return sendJson(res, error.code === "project_exists" ? 409 : 400, { error: error.code || "restore_failed", message: error.message });
+            }
+        }
+        if (req.method === "DELETE" && !isRestore) {
+            const removed = store.deleteTrash(trashItem[1]);
+            return sendJson(res, removed ? 200 : 404, { ok: removed });
+        }
+        return sendJson(res, 405, { error: "method_not_allowed" });
+    }
+
     const match = pathname.match(/^\/api\/projects\/([A-Za-z0-9_-]{1,64})$/);
     if (match) {
         const id = match[1];
@@ -797,17 +828,19 @@ async function handle(req, res) {
             if (!store.readProject(id)) return sendJson(res, 404, { error: "not_found" });
             // 先关掉该项目下的 Agent 会话：会话里的 MCP 子进程以项目目录为 cwd，不退出就删不掉目录。
             await agent.closeProject(id);
+            let trashed;
             try {
-                store.deleteProject(id);
+                trashed = store.trashProject(id);
             } catch (error) {
                 if (error.code === "EPERM" || error.code === "EBUSY") {
                     return sendJson(res, 409, { error: "project_busy", message: "项目目录仍被占用（Agent 会话或文件锁），稍后重试" });
                 }
                 throw error;
             }
+            if (!trashed) return sendJson(res, 404, { error: "not_found" });
             const clientId = String(req.headers["x-canvas-client"] || url.searchParams.get("client") || "");
             broadcast({ type: "project.deleted", id, clientId });
-            return sendJson(res, 200, { ok: true });
+            return sendJson(res, 200, { ok: true, trashId: trashed.trashId });
         }
     }
 

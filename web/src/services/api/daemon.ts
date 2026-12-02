@@ -48,9 +48,20 @@ export const daemonApi = {
     getProject: (id: string): Promise<CanvasProject> => request<{ project: CanvasProject }>(`/projects/${id}`).then((value) => value.project),
     putProject: (id: string, project: CanvasProject): Promise<{ rev: number }> =>
         request<{ rev: number }>(`/projects/${id}`, { method: "PUT", body: JSON.stringify({ project }) }),
-    deleteProject: (id: string): Promise<{ ok: boolean }> => request<{ ok: boolean }>(`/projects/${id}`, { method: "DELETE" }),
+    deleteProject: (id: string): Promise<{ ok: boolean; trashId?: string }> => request<{ ok: boolean; trashId?: string }>(`/projects/${id}`, { method: "DELETE" }),
+    listTrash: (): Promise<TrashEntry[]> => request<{ entries: TrashEntry[] }>("/trash").then((value) => value.entries),
+    restoreTrash: (trashId: string): Promise<{ ok: boolean; project: CanvasProject }> => request<{ ok: boolean; project: CanvasProject }>(`/trash/${trashId}/restore`, { method: "POST" }),
+    deleteTrash: (trashId: string): Promise<{ ok: boolean }> => request<{ ok: boolean }>(`/trash/${trashId}`, { method: "DELETE" }),
     postOps: (id: string, ops: CanvasOp[], expectRev?: number): Promise<{ rev: number }> =>
         request<{ rev: number }>(`/projects/${id}/ops`, { method: "POST", body: JSON.stringify({ ops, expectRev, origin: "user" }) }),
+};
+
+export type TrashEntry = {
+    trashId: string;
+    projectId: string;
+    title: string;
+    deletedAt: string;
+    rev: number;
 };
 
 export type DaemonEvent = {

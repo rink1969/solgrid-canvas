@@ -1052,6 +1052,8 @@ function InfiniteCanvasPage() {
             if (lockedIds.size) message.warning(t("canvas.node.lockedDeleteHint", { count: lockedIds.size }));
             if (!removeIds.size) return;
             const allIds = new Set(removeIds);
+            const removedNodes = nodesRef.current.filter((node) => allIds.has(node.id));
+            const removedEdges = connectionsRef.current.filter((edge) => allIds.has(edge.fromNodeId) || allIds.has(edge.toNodeId));
             setNodes((prev) => {
                 const next = prev.filter((node) => !allIds.has(node.id));
                 return next.map((node) => {
@@ -1075,6 +1077,24 @@ function InfiniteCanvasPage() {
             setReferencePickerNodeId((current) => (current && allIds.has(current) ? null : current));
             setExpandedBatchNodeIds((current) => new Set([...current].filter((nodeId) => !allIds.has(nodeId))));
             setContextMenu((current) => (current?.type === "node" && allIds.has(current.nodeId) ? null : current));
+            if (removedNodes.length) {
+                const undoDelete = () => {
+                    setNodes((prev) => [...prev, ...removedNodes.filter((node) => !prev.some((item) => item.id === node.id))]);
+                    setConnections((prev) => [...prev, ...removedEdges.filter((edge) => !prev.some((item) => item.id === edge.id))]);
+                };
+                message.open({
+                    type: "warning",
+                    duration: 6,
+                    content: (
+                        <span>
+                            {t("canvas.node.deletedToast", { count: removedNodes.length })}
+                            <button type="button" className="ml-2 font-medium underline" onClick={undoDelete}>
+                                {t("canvas.node.undoDelete")}
+                            </button>
+                        </span>
+                    ),
+                });
+            }
             cleanupCanvasFiles({ projectId, nodes: nodesRef.current.filter((node) => !allIds.has(node.id)), chatSessions });
         },
         [chatSessions, cleanupCanvasFiles, message, projectId, t],

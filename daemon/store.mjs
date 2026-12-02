@@ -229,7 +229,80 @@ export function createStore(root) {
         return true;
     }
 
-    return { root, projectsDir, listProjects, readProject, saveProject, deleteProject, cleanupOrphanAssets };
+    // ---- 回收站：删除项目改为整目录移动到 trash/，可恢复 ----
+    const trashDir = path.join(root, "trash");
+
+    function assertTrashId(trashId) {
+        if (!/^[0-9]+-[A-Za-z0-9_-]{1,64}$/.test(String(trashId || ""))) throw new Error(`invalid trash id: ${trashId}`);
+    }
+
+    function trashProject(id) {
+        const dir = projectDir(id);
+        if (!fs.existsSync(dir)) return null;
+        const project = readProject(id);
+        ensureDir(trashDir);
+        const deletedAt = new Date().toISOString();
+        const trashId = `${Date.now()}-${id}`;
+        const entryDir = path.join(trashDir, trashId);
+        fs.renameSync(dir, entryDir);
+        const meta = { trashId, projectId: id, title: project?.title || id, deletedAt, rev: project?.rev ?? 0 };
+        writeJsonAtomic(path.join(trashDir, `${trashId}.json`), meta);
+        return meta;
+    }
+
+    function listTrash() {
+        ensureDir(trashDir);
+        const entries = [];
+        for (const entry of fs.readdirSync(trashDir, { withFileTypes: true })) {
+            if (!entry.isDirectory()) continue;
+            const meta = readJson(path.join(trashDir, `${entry.name}.json`));
+            if (meta) {
+                entries.push(meta);
+                continue;
+            }
+            const stat = fs.statSync(path.join(trashDir, entry.name));
+            entries.push({ trashId: entry.name, projectId: entry.name.split("-").slice(1).join("-") || entry.name, title: entry.name, deletedAt: new Date(stat.mtimeMs).toISOString(), rev: 0 });
+        }
+        return entries.sort((a, b) => String(b.deletedAt).localeCompare(String(a.deletedAt)));
+    }
+
+    function restoreTrash(trashId) {
+        assertTrashId(trashId);
+        const entryDir = path.join(trashDir, String(trashId));
+        const meta = readJson(path.join(trashDir, `${trashId}.json`));
+        if (!meta || !fs.existsSync(entryDir)) return null;
+        const target = projectDir(meta.projectId);
+        if (fs.existsSync(target)) throw Object.assign(new Error("同名项目已存在，无法恢复"), { code: "project_exists" });
+        fs.renameSync(entryDir, target);
+        fs.rmSync(path.join(trashDir, `${trashId}.json`), { force: true });
+        return readProject(meta.projectId);
+    }
+
+    function deleteTrash(trashId) {
+        assertTrashId(trashId);
+        const entryDir = path.join(trashDir, String(trashId));
+        if (!fs.existsSync(entryDir)) return false;
+        fs.rmSync(entryDir, { recursive: true, force: true });
+        fs.rmSync(path.join(trashDir, `${trashId}.json`), { force: true });
+        return true;
+    }
+
+    // 启动时清理超过保留期的回收站条目（默认 30 天，CANVAS_TRASH_DAYS 可调）
+    function purgeTrash(days = 30) {
+        ensureDir(trashDir);
+        const cutoff = Date.now() - Math.max(1, days) * 24 * 60 * 60 * 1000;
+        let purged = 0;
+        for (const entry of listTrash()) {
+            const entryDir = path.join(trashDir, entry.trashId);
+            if (!fs.existsSync(entryDir)) continue;
+            if (fs.statSync(entryDir).mtimeMs >= cutoff) continue;
+            deleteTrash(entry.trashId);
+            purged += 1;
+        }
+        return purged;
+    }
+
+    return { root, projectsDir, trashDir, listProjects, readProject, saveProject, deleteProject, trashProject, listTrash, restoreTrash, deleteTrash, purgeTrash, cleanupOrphanAssets };
 }
 
 export function hashId(text) {

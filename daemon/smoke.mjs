@@ -18,10 +18,10 @@ const child = spawn(process.execPath, ["server.mjs"], {
 child.stdout.on("data", (chunk) => process.stdout.write(`[daemon] ${chunk}`));
 child.stderr.on("data", (chunk) => process.stderr.write(`[daemon:err] ${chunk}`));
 
-const api = async (method, url, body, token = TOKEN) => {
+const api = async (method, url, body, token = TOKEN, extraHeaders = {}) => {
     const response = await fetch(`${BASE}${url}`, {
         method,
-        headers: { "content-type": "application/json", ...(token ? { "x-canvas-token": token } : {}) },
+        headers: { "content-type": "application/json", ...(token ? { "x-canvas-token": token } : {}), ...extraHeaders },
         body: body ? JSON.stringify(body) : undefined,
     });
     const text = await response.text();
@@ -168,8 +168,17 @@ try {
     check("孤儿资产 GC", gc.status === 200 && gc.json.deleted >= 1 && !fs.existsSync(orphanPath), JSON.stringify(gc.json));
 
     const removed = await api("DELETE", "/api/projects/smoke1");
-    check("删除项目", removed.status === 200 && !fs.existsSync(path.join(HOME, "projects", "smoke1")));
+    check("删除项目进入回收站", removed.status === 200 && Boolean(removed.json?.trashId) && !fs.existsSync(path.join(HOME, "projects", "smoke1")));
     check("删除后列表为空", (await api("GET", "/api/projects")).json?.projects?.length === 0);
+    const trashList = await api("GET", "/api/trash");
+    check("回收站有条目", trashList.json?.entries?.some((entry) => entry.projectId === "smoke1"), JSON.stringify(trashList.json).slice(0, 200));
+    const browserHeaders = { "x-canvas-client": "web" };
+    const restored = await api("POST", `/api/trash/${removed.json.trashId}/restore`, undefined, TOKEN, browserHeaders);
+    check("回收站恢复项目", restored.status === 200 && restored.json?.project?.id === "smoke1", JSON.stringify(restored.json).slice(0, 200));
+    check("恢复后回到项目列表", (await api("GET", "/api/projects")).json?.projects?.some((project) => project.id === "smoke1"));
+    const removedAgain = await api("DELETE", "/api/projects/smoke1");
+    const permanent = await api("DELETE", `/api/trash/${removedAgain.json.trashId}`, undefined, TOKEN, browserHeaders);
+    check("彻底删除回收站条目", permanent.status === 200 && !(await api("GET", "/api/trash")).json?.entries?.some((entry) => entry.trashId === removedAgain.json.trashId));
 
     check("路径穿越被拒", (await api("PUT", "/api/projects/..%2F..%2Fevil", { project })).status === 404);
 } catch (error) {
