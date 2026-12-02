@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { createStore } from "./store.mjs";
+import { validateLayout } from "./layout.mjs";
 import { receiveAsset, serveAsset } from "./assets.mjs";
 import { createCatalogCache, createDocOpStore, createOpLog, createRunStore, createSettingsStore, openDb } from "./db.mjs";
 import { applyOps, collectOpNodeIds, normalizeOps, validateProjectPayload } from "./ops.mjs";
@@ -807,6 +808,14 @@ async function handle(req, res) {
             return sendJson(res, removed ? 200 : 404, { ok: removed });
         }
         return sendJson(res, 405, { error: "method_not_allowed" });
+    }
+
+    // ---- 布局校验（画布 UI 与 Agent 共用同一套规则）----
+    const layoutCheck = pathname.match(/^\/api\/projects\/([A-Za-z0-9_-]{1,64})\/layout-check$/);
+    if (layoutCheck && req.method === "GET") {
+        const project = store.readProject(layoutCheck[1]);
+        if (!project) return sendJson(res, 404, { error: "not_found" });
+        return sendJson(res, 200, validateLayout(project));
     }
 
     // ---- 回收站：删除的项目可恢复；彻底删除走这里 ----

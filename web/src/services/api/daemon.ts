@@ -52,6 +52,7 @@ export const daemonApi = {
     listTrash: (): Promise<TrashEntry[]> => request<{ entries: TrashEntry[] }>("/trash").then((value) => value.entries),
     restoreTrash: (trashId: string): Promise<{ ok: boolean; project: CanvasProject }> => request<{ ok: boolean; project: CanvasProject }>(`/trash/${trashId}/restore`, { method: "POST" }),
     deleteTrash: (trashId: string): Promise<{ ok: boolean }> => request<{ ok: boolean }>(`/trash/${trashId}`, { method: "DELETE" }),
+    getLayoutCheck: (id: string): Promise<LayoutCheckResult> => request<LayoutCheckResult>(`/projects/${id}/layout-check`),
     listSnapshots: (id: string): Promise<SnapshotEntry[]> => request<{ snapshots: SnapshotEntry[] }>(`/projects/${id}/snapshots`).then((value) => value.snapshots),
     createSnapshot: (id: string, name = ""): Promise<SnapshotEntry> => request<{ snapshot: SnapshotEntry }>(`/projects/${id}/snapshots`, { method: "POST", body: JSON.stringify({ name }) }).then((value) => value.snapshot),
     restoreSnapshot: (id: string, snapshotId: string): Promise<{ ok: boolean; project: CanvasProject }> => request<{ ok: boolean; project: CanvasProject }>(`/projects/${id}/snapshots/${snapshotId}/restore`, { method: "POST" }),
@@ -68,6 +69,10 @@ export type SnapshotEntry = {
     reason: string;
     rev: number;
 };
+
+export type LayoutCheckIssue = { type: string; nodeIds: string[]; message: string };
+
+export type LayoutCheckResult = { ok: boolean; total: number; groups: number; issues: LayoutCheckIssue[] };
 
 export type TrashEntry = {
     trashId: string;

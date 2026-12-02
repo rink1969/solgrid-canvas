@@ -112,3 +112,66 @@ export function boundsOf(nodes) {
     const bottom = Math.max(...nodes.map((node) => node.position.y + node.height));
     return { x: left, y: top, width: right - left, height: bottom - top };
 }
+
+/** 布局校验：返回可定位的问题列表（六类） */
+export function validateLayout(project) {
+    const nodes = project?.nodes || [];
+    const issues = [];
+    const groups = nodes.filter((node) => node.type === "group");
+    const groupById = new Map(groups.map((node) => [node.id, node]));
+
+    const nonInteger = nodes.filter((node) => [node.position?.x, node.position?.y, node.width, node.height].some((value) => !Number.isInteger(value)));
+    if (nonInteger.length) issues.push({ type: "non_integer", nodeIds: nonInteger.map((node) => node.id), message: `${nonInteger.length} 个节点的几何不是整数` });
+
+    const badAspect = nodes.filter((node) => {
+        if (node.type !== "image" && node.type !== "video") return false;
+        const width = Number(node.metadata?.naturalWidth);
+        const height = Number(node.metadata?.naturalHeight);
+        if (!width || !height || !node.width || !node.height) return false;
+        return Math.abs(node.width / node.height / (width / height) - 1) > 0.02;
+    });
+    if (badAspect.length) issues.push({ type: "aspect_mismatch", nodeIds: badAspect.map((node) => node.id), message: `${badAspect.length} 个图片/视频节点的宽高比与产物不一致` });
+
+    const outside = [];
+    const orphan = [];
+    for (const node of nodes) {
+        const groupId = node.metadata?.groupId;
+        if (!groupId || node.type === "group") continue;
+        const group = groupById.get(groupId);
+        if (!group) {
+            orphan.push(node.id);
+            continue;
+        }
+        const tolerance = 1;
+        if (node.position.x < group.position.x - tolerance || node.position.y < group.position.y - tolerance || node.position.x + node.width > group.position.x + group.width + tolerance || node.position.y + node.height > group.position.y + group.height + tolerance) {
+            outside.push(node.id);
+        }
+    }
+    if (outside.length) issues.push({ type: "member_out_of_group", nodeIds: outside, message: `${outside.length} 个成员超出所属组框` });
+    if (orphan.length) issues.push({ type: "missing_group", nodeIds: orphan, message: `${orphan.length} 个节点的 groupId 指向不存在的组` });
+
+    const overlapArea = (a, b) => Math.max(0, Math.min(a.position.x + a.width, b.position.x + b.width) - Math.max(a.position.x, b.position.x)) * Math.max(0, Math.min(a.position.y + a.height, b.position.y + b.height) - Math.max(a.position.y, b.position.y));
+    const overlappingGroups = [];
+    for (let i = 0; i < groups.length; i += 1) {
+        for (let j = i + 1; j < groups.length; j += 1) {
+            if (overlapArea(groups[i], groups[j]) > 4) overlappingGroups.push([groups[i].id, groups[j].id]);
+        }
+    }
+    if (overlappingGroups.length) issues.push({ type: "group_overlap", nodeIds: overlappingGroups.flat(), message: `${overlappingGroups.length} 组组框互相重叠` });
+
+    const covering = new Set();
+    for (const group of groups) {
+        for (const node of nodes) {
+            if (node.type === "group" || node.metadata?.groupId === group.id) continue;
+            if (overlapArea(group, node) > 8) covering.add(node.id);
+        }
+    }
+    if (covering.size) issues.push({ type: "group_covers_non_member", nodeIds: [...covering], message: `${covering.size} 个非成员节点与组框重叠` });
+
+    return {
+        total: nodes.length,
+        groups: groups.length,
+        issues,
+        ok: issues.length === 0,
+    };
+}

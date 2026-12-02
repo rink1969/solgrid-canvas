@@ -46,6 +46,7 @@ import { CanvasNode } from "@/components/canvas/canvas-node";
 import { CanvasNodePromptPanel, type CanvasNodeGenerationMode } from "@/components/canvas/canvas-node-prompt-panel";
 import { CanvasHistoryDialog } from "@/components/canvas/canvas-history-dialog";
 import { CanvasSearch } from "@/components/canvas/canvas-search";
+import { CanvasLayoutCheckDialog } from "@/components/canvas/canvas-layout-check-dialog";
 import { CanvasToolbar } from "@/components/canvas/canvas-toolbar";
 import { AssetPickerModal, type InsertAssetPayload } from "@/components/canvas/asset-picker-modal";
 import { CanvasSidePanel } from "@/components/canvas/canvas-side-panel";
@@ -345,6 +346,7 @@ function InfiniteCanvasPage() {
     const browseModeRef = useRef(false);
     const toggleBrowseMode = useCallback(() => setBrowseMode((current) => !current), []);
     const [historyOpen, setHistoryOpen] = useState(false);
+    const [layoutCheckOpen, setLayoutCheckOpen] = useState(false);
     const [searchOpen, setSearchOpen] = useState(false);
     // Agent/daemon 远端改动：高亮受影响节点 5 秒，并在侧栏保留最近 20 条
     const [remoteHighlightIds, setRemoteHighlightIds] = useState<Set<string>>(new Set());
@@ -3908,6 +3910,7 @@ function InfiniteCanvasPage() {
                     onExportProject={exportCurrentProject}
                     onImportImage={() => handleUploadRequest()}
                     onOpenHistory={() => setHistoryOpen(true)}
+                    onOpenLayoutCheck={() => setLayoutCheckOpen(true)}
                     onUndo={undoCanvas}
                     onRedo={redoCanvas}
                     agentOpen={agentPanelOpen}
@@ -3916,6 +3919,16 @@ function InfiniteCanvasPage() {
                 />
 
                 <CanvasHistoryDialog projectId={projectId} open={historyOpen} onClose={() => setHistoryOpen(false)} />
+                <CanvasLayoutCheckDialog
+                    projectId={projectId}
+                    open={layoutCheckOpen}
+                    onClose={() => setLayoutCheckOpen(false)}
+                    onFocusNodes={(nodeIds) => {
+                        if (!nodeIds.length) return;
+                        setSelectedNodeIds(new Set(nodeIds));
+                        focusNode(nodeIds[0]);
+                    }}
+                />
                 {searchOpen ? (
                     <CanvasSearch
                         nodes={nodes}

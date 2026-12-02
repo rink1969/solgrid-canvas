@@ -191,6 +191,8 @@ try {
     check("fit_group 按成员重算组框", !fitted.isError && fitted.data?.rect?.x === 76 && fitted.data?.rect?.y === 149, JSON.stringify(fitted.data).slice(0, 200));
 
     const beforeFile = await call("canvas_get_state", { projectId: "mcpproj" });
+    const layoutCheck = await call("canvas_validate_layout", { projectId: "mcpproj" });
+    check("validate_layout 返回问题列表", !layoutCheck.isError && typeof layoutCheck.data?.total === "number" && Array.isArray(layoutCheck.data?.issues), JSON.stringify(layoutCheck.data).slice(0, 300));
     const addFile = await call("canvas_apply_ops", {
         projectId: "mcpproj",
         expectRev: beforeFile.data.project.rev,

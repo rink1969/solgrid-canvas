@@ -197,6 +197,8 @@ try {
     check("回滚前自动存快照", snapshotAfter.json?.snapshots?.some((item) => item.reason === "before-restore"));
     const deletedSnapshot = await api("DELETE", `/api/projects/smoke1/snapshots/${snapshot.json.snapshot.id}`, undefined, TOKEN, browserHeaders);
     check("删除版本快照", deletedSnapshot.status === 200);
+    const layoutCheck = await api("GET", "/api/projects/smoke1/layout-check");
+    check("布局检查接口返回问题列表", layoutCheck.status === 200 && typeof layoutCheck.json?.total === "number" && Array.isArray(layoutCheck.json?.issues));
     const removed = await api("DELETE", "/api/projects/smoke1");
     check("删除项目进入回收站", removed.status === 200 && Boolean(removed.json?.trashId) && !fs.existsSync(path.join(HOME, "projects", "smoke1")));
     check("删除后列表为空", (await api("GET", "/api/projects")).json?.projects?.length === 0);
