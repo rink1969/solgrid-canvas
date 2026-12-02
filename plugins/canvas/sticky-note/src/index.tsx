@@ -22,10 +22,22 @@ function StickyNoteContent({ ctx }: CanvasNodeContentProps) {
     // 编辑期以本地草稿为准：组字/每次按键都不回写宿主，避免父级重渲染把 value 写回输入框（打断输入法、丢光标）
     const [draft, setDraft] = useState(content);
     const focusedRef = useRef(false);
+    const textareaRef = useRef<HTMLTextAreaElement>(null);
+    const [overflowed, setOverflowed] = useState(false);
     const composingRef = useRef(false);
     useEffect(() => {
         if (!focusedRef.current) setDraft(content);
     }, [content]);
+
+    // 编辑时检测内容是否超出：超出给提示，失焦按内容自动撑高（只增不减，避免误缩）
+    useEffect(() => {
+        const textarea = textareaRef.current;
+        if (!textarea || !editing) {
+            setOverflowed(false);
+            return;
+        }
+        setOverflowed(textarea.scrollHeight > textarea.clientHeight + 2);
+    }, [draft, editing]);
 
     // 点击便利贴外部时:退出编辑并收起调色板。
     // 监听 pointerdown 的 capture 阶段:宿主画布在 pointerdown 上 preventDefault(会抑制
@@ -122,7 +134,9 @@ function StickyNoteContent({ ctx }: CanvasNodeContentProps) {
 
             {/* 内容区:双击进入编辑;非编辑态整块可直接拖动移动节点 */}
             {editing ? (
+                <>
                 <textarea
+                    ref={textareaRef}
                     autoFocus
                     value={draft}
                     placeholder="输入便利贴内容…（点击别处或按 Esc 退出编辑）"
@@ -145,6 +159,11 @@ function StickyNoteContent({ ctx }: CanvasNodeContentProps) {
                     }}
                     onBlur={() => {
                         focusedRef.current = false;
+                        const textarea = textareaRef.current;
+                        if (textarea) {
+                            const needed = Math.round((textarea.scrollHeight + 28) / 8) * 8;
+                            if (needed > ctx.node.height + 8) ctx.updateNode({ height: Math.min(1600, needed) });
+                        }
                         setEditing(false);
                     }}
                     onKeyDown={(e) => {
@@ -158,6 +177,10 @@ function StickyNoteContent({ ctx }: CanvasNodeContentProps) {
                     onWheel={stop}
                     style={{ flex: 1, width: "100%", resize: "none", border: "none", outline: "none", background: "transparent", color: "#1c1917", fontSize: 15, lineHeight: 1.5, fontFamily: "inherit" }}
                 />
+                {overflowed ? (
+                    <span style={{ position: "absolute", right: 10, bottom: 8, fontSize: 11, padding: "1px 6px", borderRadius: 999, background: "rgba(28,25,23,.72)", color: "#fff" }} title="失焦后自动撑高">内容已超出</span>
+                ) : null}
+                </>
             ) : (
                 <div style={{ flex: 1, whiteSpace: "pre-wrap", overflow: "hidden", color: content ? "#1c1917" : "rgba(28,25,23,.45)", fontSize: 15, lineHeight: 1.5, userSelect: "none", paddingRight: 22 }}>{content || "双击编辑便利贴"}</div>
             )}
