@@ -163,6 +163,7 @@ export function createStore(root) {
         const dir = projectDir(id);
         ensureDir(path.join(dir, "assets"));
         const previous = readProject(id);
+        maybeAutoSnapshot(previous);
         const counter = { n: 0 };
         const nodes = stripDataUrls(Array.isArray(input.nodes) ? input.nodes : [], counter);
         const chatSessions = stripDataUrls(Array.isArray(input.chatSessions) ? input.chatSessions : [], counter);
@@ -302,7 +303,118 @@ export function createStore(root) {
         return purged;
     }
 
-    return { root, projectsDir, trashDir, listProjects, readProject, saveProject, deleteProject, trashProject, listTrash, restoreTrash, deleteTrash, purgeTrash, cleanupOrphanAssets };
+
+    // ---- 版本快照：自动/手动保存画布文档，供回滚；资产仍走内容寻址，不复制 ----
+    const SNAPSHOT_LIMIT = 50;
+    const SNAPSHOT_AUTO_OPS = 20;
+    const SNAPSHOT_AUTO_MS = 5 * 60 * 1000;
+    const snapshotState = new Map(); // projectId -> { ops, last }
+
+    function snapshotsDir(id) {
+        return path.join(projectDir(id), ".snapshots");
+    }
+
+    function snapshotMeta(snapshot) {
+        return { id: snapshot.id, name: snapshot.name || "", createdAt: snapshot.createdAt, reason: snapshot.reason, rev: snapshot.rev };
+    }
+
+    function assertSnapshotId(snapshotId) {
+        if (!/^[0-9]+-[a-f0-9]{6}$/.test(String(snapshotId || ""))) throw new Error(`invalid snapshot id: ${snapshotId}`);
+    }
+
+    function listSnapshots(id) {
+        const dir = snapshotsDir(id);
+        if (!fs.existsSync(dir)) return [];
+        const list = [];
+        for (const entry of fs.readdirSync(dir)) {
+            if (!entry.endsWith(".json")) continue;
+            try {
+                list.push(snapshotMeta(JSON.parse(fs.readFileSync(path.join(dir, entry), "utf8"))));
+            } catch {
+                /* 跳过损坏快照 */
+            }
+        }
+        return list.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+    }
+
+    function trimSnapshots(id) {
+        const list = listSnapshots(id);
+        if (list.length <= SNAPSHOT_LIMIT) return;
+        const overflow = list.length - SNAPSHOT_LIMIT;
+        const removable = [...list.filter((item) => item.reason === "auto"), ...list.filter((item) => item.reason !== "auto")];
+        for (const item of removable.slice(0, overflow)) {
+            try {
+                fs.rmSync(path.join(snapshotsDir(id), `${item.id}.json`), { force: true });
+            } catch {
+                /* 忽略 */
+            }
+        }
+    }
+
+    function writeSnapshot(project, { name = "", reason = "manual" } = {}) {
+        if (!project) return null;
+        const dir = snapshotsDir(project.id);
+        ensureDir(dir);
+        const id = `${Date.now()}-${crypto.randomBytes(3).toString("hex")}`;
+        const snapshot = { id, name: String(name || "").slice(0, 60), createdAt: new Date().toISOString(), reason, rev: project.rev, project };
+        writeJsonAtomic(path.join(dir, `${id}.json`), snapshot);
+        trimSnapshots(project.id);
+        return snapshotMeta(snapshot);
+    }
+
+    function maybeAutoSnapshot(previous) {
+        if (!previous) return;
+        const state = snapshotState.get(previous.id) || { ops: 0, last: 0 };
+        state.ops += 1;
+        const now = Date.now();
+        const due = state.last > 0 && now - state.last >= SNAPSHOT_AUTO_MS;
+        if (state.ops >= SNAPSHOT_AUTO_OPS || due) {
+            try {
+                writeSnapshot(previous, { reason: "auto" });
+            } catch {
+                /* 快照失败不影响保存 */
+            }
+            state.ops = 0;
+            state.last = now;
+        }
+        snapshotState.set(previous.id, state);
+    }
+
+    function createSnapshot(id, options = {}) {
+        return writeSnapshot(readProject(id), { name: options.name, reason: "manual" });
+    }
+
+    function readSnapshot(id, snapshotId) {
+        assertSnapshotId(snapshotId);
+        const file = path.join(snapshotsDir(id), `${snapshotId}.json`);
+        if (!fs.existsSync(file)) return null;
+        const snapshot = JSON.parse(fs.readFileSync(file, "utf8"));
+        if (!snapshot?.project || snapshot.project.id !== id) return null;
+        return snapshot;
+    }
+
+    function restoreSnapshot(id, snapshotId) {
+        const snapshot = readSnapshot(id, snapshotId);
+        if (!snapshot) return null;
+        // 回滚前先存一份当前状态，避免回滚本身不可逆
+        try {
+            writeSnapshot(readProject(id), { name: "回滚前自动保存", reason: "before-restore" });
+        } catch {
+            /* 忽略 */
+        }
+        saveProject(id, { ...snapshot.project, updatedAt: new Date().toISOString() });
+        return readProject(id);
+    }
+
+    function deleteSnapshot(id, snapshotId) {
+        assertSnapshotId(snapshotId);
+        const file = path.join(snapshotsDir(id), `${snapshotId}.json`);
+        if (!fs.existsSync(file)) return false;
+        fs.rmSync(file, { force: true });
+        return true;
+    }
+
+    return { root, projectsDir, trashDir, listProjects, readProject, saveProject, deleteProject, trashProject, listTrash, restoreTrash, deleteTrash, purgeTrash, listSnapshots, createSnapshot, restoreSnapshot, deleteSnapshot, cleanupOrphanAssets };
 }
 
 export function hashId(text) {

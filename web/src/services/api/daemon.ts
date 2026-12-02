@@ -52,8 +52,21 @@ export const daemonApi = {
     listTrash: (): Promise<TrashEntry[]> => request<{ entries: TrashEntry[] }>("/trash").then((value) => value.entries),
     restoreTrash: (trashId: string): Promise<{ ok: boolean; project: CanvasProject }> => request<{ ok: boolean; project: CanvasProject }>(`/trash/${trashId}/restore`, { method: "POST" }),
     deleteTrash: (trashId: string): Promise<{ ok: boolean }> => request<{ ok: boolean }>(`/trash/${trashId}`, { method: "DELETE" }),
+    listSnapshots: (id: string): Promise<SnapshotEntry[]> => request<{ snapshots: SnapshotEntry[] }>(`/projects/${id}/snapshots`).then((value) => value.snapshots),
+    createSnapshot: (id: string, name = ""): Promise<SnapshotEntry> => request<{ snapshot: SnapshotEntry }>(`/projects/${id}/snapshots`, { method: "POST", body: JSON.stringify({ name }) }).then((value) => value.snapshot),
+    restoreSnapshot: (id: string, snapshotId: string): Promise<{ ok: boolean; project: CanvasProject }> => request<{ ok: boolean; project: CanvasProject }>(`/projects/${id}/snapshots/${snapshotId}/restore`, { method: "POST" }),
+    deleteSnapshot: (id: string, snapshotId: string): Promise<{ ok: boolean }> => request<{ ok: boolean }>(`/projects/${id}/snapshots/${snapshotId}`, { method: "DELETE" }),
     postOps: (id: string, ops: CanvasOp[], expectRev?: number): Promise<{ rev: number }> =>
         request<{ rev: number }>(`/projects/${id}/ops`, { method: "POST", body: JSON.stringify({ ops, expectRev, origin: "user" }) }),
+};
+
+
+export type SnapshotEntry = {
+    id: string;
+    name: string;
+    createdAt: string;
+    reason: string;
+    rev: number;
 };
 
 export type TrashEntry = {

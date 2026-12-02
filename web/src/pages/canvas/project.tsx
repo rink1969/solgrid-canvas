@@ -44,6 +44,7 @@ import { InfiniteCanvas } from "@/components/canvas/infinite-canvas";
 import { Minimap } from "@/components/canvas/canvas-mini-map";
 import { CanvasNode } from "@/components/canvas/canvas-node";
 import { CanvasNodePromptPanel, type CanvasNodeGenerationMode } from "@/components/canvas/canvas-node-prompt-panel";
+import { CanvasHistoryDialog } from "@/components/canvas/canvas-history-dialog";
 import { CanvasToolbar } from "@/components/canvas/canvas-toolbar";
 import { AssetPickerModal, type InsertAssetPayload } from "@/components/canvas/asset-picker-modal";
 import { CanvasSidePanel } from "@/components/canvas/canvas-side-panel";
@@ -314,6 +315,7 @@ function InfiniteCanvasPage() {
     const [browseMode, setBrowseMode] = useState(false);
     const browseModeRef = useRef(false);
     const toggleBrowseMode = useCallback(() => setBrowseMode((current) => !current), []);
+    const [historyOpen, setHistoryOpen] = useState(false);
     useEffect(() => {
         browseModeRef.current = browseMode;
         if (!browseMode) return;
@@ -3825,12 +3827,15 @@ function InfiniteCanvasPage() {
                     onDeleteProject={deleteCurrentProject}
                     onExportProject={exportCurrentProject}
                     onImportImage={() => handleUploadRequest()}
+                    onOpenHistory={() => setHistoryOpen(true)}
                     onUndo={undoCanvas}
                     onRedo={redoCanvas}
                     agentOpen={agentPanelOpen}
                     compactAgentStatus={{ connected: localAgentConnected, enabled: localAgentEnabled, activity: localAgentActivity }}
                     onToggleAgent={toggleAgentPanel}
                 />
+
+                <CanvasHistoryDialog projectId={projectId} open={historyOpen} onClose={() => setHistoryOpen(false)} />
 
                 <InfiniteCanvas
                     containerRef={containerRef}

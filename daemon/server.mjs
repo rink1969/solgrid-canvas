@@ -759,6 +759,43 @@ async function handle(req, res) {
         return;
     }
 
+    // ---- 版本快照：自动/手动保存点，可回滚 ----
+    const snapshotList = pathname.match(/^\/api\/projects\/([A-Za-z0-9_-]{1,64})\/snapshots$/);
+    if (snapshotList) {
+        const projectId = snapshotList[1];
+        if (!store.readProject(projectId)) return sendJson(res, 404, { error: "not_found" });
+        if (req.method === "GET") return sendJson(res, 200, { snapshots: store.listSnapshots(projectId) });
+        if (req.method === "POST") {
+            let body = {};
+            try {
+                const raw = await readBody(req);
+                if (raw.trim()) body = JSON.parse(raw);
+            } catch (error) {
+                return sendJson(res, 400, { error: "invalid_json", message: error.message });
+            }
+            const snapshot = store.createSnapshot(projectId, { name: body?.name });
+            return sendJson(res, snapshot ? 200 : 404, snapshot ? { snapshot } : { error: "not_found" });
+        }
+        return sendJson(res, 405, { error: "method_not_allowed" });
+    }
+    const snapshotItem = pathname.match(/^\/api\/projects\/([A-Za-z0-9_-]{1,64})\/snapshots\/([0-9]+-[a-f0-9]{6})(?:\/restore)?$/);
+    if (snapshotItem) {
+        if (!isBrowserRequest(req)) return sendJson(res, 403, { error: "confirmation_required", message: "版本回滚只能由画布 UI 发起" });
+        const [projectId, snapshotId] = [snapshotItem[1], snapshotItem[2]];
+        if (req.method === "POST" && pathname.endsWith("/restore")) {
+            const project = store.restoreSnapshot(projectId, snapshotId);
+            if (!project) return sendJson(res, 404, { error: "not_found" });
+            const clientId = String(req.headers["x-canvas-client"] || url.searchParams.get("client") || "");
+            broadcast({ type: "project.updated", id: projectId, rev: project.rev, clientId });
+            return sendJson(res, 200, { ok: true, project });
+        }
+        if (req.method === "DELETE") {
+            const removed = store.deleteSnapshot(projectId, snapshotId);
+            return sendJson(res, removed ? 200 : 404, { ok: removed });
+        }
+        return sendJson(res, 405, { error: "method_not_allowed" });
+    }
+
     // ---- 回收站：删除的项目可恢复；彻底删除走这里 ----
     if (pathname === "/api/trash" && req.method === "GET") {
         return sendJson(res, 200, { entries: store.listTrash() });

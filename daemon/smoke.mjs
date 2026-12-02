@@ -28,6 +28,8 @@ const api = async (method, url, body, token = TOKEN, extraHeaders = {}) => {
     return { status: response.status, json: text ? JSON.parse(text) : null };
 };
 
+const browserHeaders = { "x-canvas-client": "web" };
+
 const waitHealth = async () => {
     for (let i = 0; i < 50; i++) {
         try {
@@ -167,12 +169,24 @@ try {
     const gc = await api("POST", "/api/projects/smoke1/assets/gc", { minAgeHours: 1 });
     check("孤儿资产 GC", gc.status === 200 && gc.json.deleted >= 1 && !fs.existsSync(orphanPath), JSON.stringify(gc.json));
 
+    // 版本快照：手动保存 → 改动 → 回滚
+    const snapshot = await api("POST", "/api/projects/smoke1/snapshots", { name: "基线" });
+    check("保存版本快照", snapshot.status === 200 && Boolean(snapshot.json?.snapshot?.id), JSON.stringify(snapshot.json).slice(0, 160));
+    const snapshotList = await api("GET", "/api/projects/smoke1/snapshots");
+    check("版本快照可列出", snapshotList.json?.snapshots?.some((item) => item.name === "基线"));
+    const changed = await api("POST", "/api/projects/smoke1/ops", { ops: [{ type: "update_meta", patch: { title: "改过的标题" } }] });
+    check("改动后标题变化", changed.status === 200 && (await api("GET", "/api/projects/smoke1")).json?.project?.title === "改过的标题");
+    const rolledBack = await api("POST", `/api/projects/smoke1/snapshots/${snapshot.json.snapshot.id}/restore`, undefined, TOKEN, browserHeaders);
+    check("回滚到快照", rolledBack.status === 200 && rolledBack.json?.project?.title === "op 改标题", JSON.stringify(rolledBack.json).slice(0, 200));
+    const snapshotAfter = await api("GET", "/api/projects/smoke1/snapshots");
+    check("回滚前自动存快照", snapshotAfter.json?.snapshots?.some((item) => item.reason === "before-restore"));
+    const deletedSnapshot = await api("DELETE", `/api/projects/smoke1/snapshots/${snapshot.json.snapshot.id}`, undefined, TOKEN, browserHeaders);
+    check("删除版本快照", deletedSnapshot.status === 200);
     const removed = await api("DELETE", "/api/projects/smoke1");
     check("删除项目进入回收站", removed.status === 200 && Boolean(removed.json?.trashId) && !fs.existsSync(path.join(HOME, "projects", "smoke1")));
     check("删除后列表为空", (await api("GET", "/api/projects")).json?.projects?.length === 0);
     const trashList = await api("GET", "/api/trash");
     check("回收站有条目", trashList.json?.entries?.some((entry) => entry.projectId === "smoke1"), JSON.stringify(trashList.json).slice(0, 200));
-    const browserHeaders = { "x-canvas-client": "web" };
     const restored = await api("POST", `/api/trash/${removed.json.trashId}/restore`, undefined, TOKEN, browserHeaders);
     check("回收站恢复项目", restored.status === 200 && restored.json?.project?.id === "smoke1", JSON.stringify(restored.json).slice(0, 200));
     check("恢复后回到项目列表", (await api("GET", "/api/projects")).json?.projects?.some((project) => project.id === "smoke1"));
