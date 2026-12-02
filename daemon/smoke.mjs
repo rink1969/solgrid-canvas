@@ -206,6 +206,8 @@ try {
     check("失败 op 返回 failedOpIndex", badOps.status === 400 && badOps.json?.failedOpIndex === 1, JSON.stringify(badOps.json));
     const layoutCheck = await api("GET", "/api/projects/smoke1/layout-check");
     check("布局检查接口返回问题列表", layoutCheck.status === 200 && typeof layoutCheck.json?.total === "number" && Array.isArray(layoutCheck.json?.issues));
+    const integrity = await api("GET", "/api/projects/smoke1/assets/integrity");
+    check("资产完整性接口", integrity.status === 200 && typeof integrity.json?.total === "number" && Array.isArray(integrity.json?.missing), JSON.stringify(integrity.json).slice(0, 200));
     const removed = await api("DELETE", "/api/projects/smoke1");
     check("删除项目进入回收站", removed.status === 200 && Boolean(removed.json?.trashId) && !fs.existsSync(path.join(HOME, "projects", "smoke1")));
     check("删除后列表为空", (await api("GET", "/api/projects")).json?.projects?.length === 0);

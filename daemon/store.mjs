@@ -439,6 +439,28 @@ export function createStore(root) {
     }
 
     // 启动自检：canvas.json 无法解析时尝试从 .bak 回退；坏文件保留为 .corrupt 供排查
+    // 资产完整性：引用存在但文件缺失 / 文件存在但没被引用
+    function checkAssets(id) {
+        const project = readProject(id);
+        if (!project) return null;
+        const referenced = new Set();
+        collectAssetFiles(project.nodes, id, referenced);
+        collectAssetFiles(project.chatSessions, id, referenced);
+        const assetsDir = path.join(projectDir(id), "assets");
+        const missing = [];
+        for (const file of referenced) {
+            if (!fs.existsSync(path.join(assetsDir, file))) missing.push(file);
+        }
+        const orphans = [];
+        if (fs.existsSync(assetsDir)) {
+            for (const file of fs.readdirSync(assetsDir)) {
+                if (file.startsWith(".upload-")) continue;
+                if (!referenced.has(file)) orphans.push(file);
+            }
+        }
+        return { total: referenced.size, missing, orphans };
+    }
+
     function verifyProjects() {
         ensureDir(projectsDir);
         const issues = [];
@@ -483,7 +505,7 @@ export function createStore(root) {
         return issues;
     }
 
-    return { root, projectsDir, trashDir, listProjects, readProject, saveProject, deleteProject, trashProject, listTrash, restoreTrash, deleteTrash, purgeTrash, listSnapshots, createSnapshot, restoreSnapshot, deleteSnapshot, verifyProjects, cleanupOrphanAssets };
+    return { root, projectsDir, trashDir, listProjects, readProject, saveProject, deleteProject, trashProject, listTrash, restoreTrash, deleteTrash, purgeTrash, listSnapshots, createSnapshot, restoreSnapshot, deleteSnapshot, verifyProjects, checkAssets, cleanupOrphanAssets };
 }
 
 export function hashId(text) {

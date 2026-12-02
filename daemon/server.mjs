@@ -839,6 +839,13 @@ async function handle(req, res) {
         return sendJson(res, 200, { ok: true, viewport });
     }
 
+    const assetIntegrity = pathname.match(/^\/api\/projects\/([A-Za-z0-9_-]{1,64})\/assets\/integrity$/);
+    if (assetIntegrity && req.method === "GET") {
+        const result = store.checkAssets(assetIntegrity[1]);
+        if (!result) return sendJson(res, 404, { error: "not_found" });
+        return sendJson(res, 200, result);
+    }
+
     // ---- 布局校验（画布 UI 与 Agent 共用同一套规则）----
     const layoutCheck = pathname.match(/^\/api\/projects\/([A-Za-z0-9_-]{1,64})\/layout-check$/);
     if (layoutCheck && req.method === "GET") {

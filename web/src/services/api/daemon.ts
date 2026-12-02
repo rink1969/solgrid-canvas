@@ -52,6 +52,7 @@ export const daemonApi = {
     listTrash: (): Promise<TrashEntry[]> => request<{ entries: TrashEntry[] }>("/trash").then((value) => value.entries),
     restoreTrash: (trashId: string): Promise<{ ok: boolean; project: CanvasProject }> => request<{ ok: boolean; project: CanvasProject }>(`/trash/${trashId}/restore`, { method: "POST" }),
     deleteTrash: (trashId: string): Promise<{ ok: boolean }> => request<{ ok: boolean }>(`/trash/${trashId}`, { method: "DELETE" }),
+    getAssetIntegrity: (id: string): Promise<AssetIntegrity> => request<AssetIntegrity>(`/projects/${id}/assets/integrity`),
     getLayoutCheck: (id: string): Promise<LayoutCheckResult> => request<LayoutCheckResult>(`/projects/${id}/layout-check`),
     listSnapshots: (id: string): Promise<SnapshotEntry[]> => request<{ snapshots: SnapshotEntry[] }>(`/projects/${id}/snapshots`).then((value) => value.snapshots),
     createSnapshot: (id: string, name = ""): Promise<SnapshotEntry> => request<{ snapshot: SnapshotEntry }>(`/projects/${id}/snapshots`, { method: "POST", body: JSON.stringify({ name }) }).then((value) => value.snapshot),
@@ -69,6 +70,8 @@ export type SnapshotEntry = {
     reason: string;
     rev: number;
 };
+
+export type AssetIntegrity = { total: number; missing: string[]; orphans: string[] };
 
 export type LayoutCheckIssue = { type: string; nodeIds: string[]; message: string };
 

@@ -3,19 +3,22 @@ import { App, Button, Empty, Modal, Spin } from "antd";
 import { CheckCircle2, RefreshCw, TriangleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { daemonApi, type LayoutCheckResult } from "@/services/api/daemon";
+import { daemonApi, type AssetIntegrity, type LayoutCheckResult } from "@/services/api/daemon";
 
 // 布局检查：daemon 与 MCP 共用同一套规则，这里只做展示与定位
 export function CanvasLayoutCheckDialog({ projectId, open, onClose, onFocusNodes }: { projectId: string; open: boolean; onClose: () => void; onFocusNodes: (nodeIds: string[]) => void }) {
     const { message } = App.useApp();
     const { t } = useTranslation();
     const [result, setResult] = useState<LayoutCheckResult | null>(null);
+    const [assets, setAssets] = useState<AssetIntegrity | null>(null);
     const [loading, setLoading] = useState(false);
 
     const load = useCallback(async () => {
         setLoading(true);
         try {
-            setResult(await daemonApi.getLayoutCheck(projectId));
+            const [layout, integrity] = await Promise.all([daemonApi.getLayoutCheck(projectId), daemonApi.getAssetIntegrity(projectId)]);
+            setResult(layout);
+            setAssets(integrity);
         } catch {
             message.error(t("canvas.layoutCheck.loadFailed"));
         } finally {
@@ -26,6 +29,7 @@ export function CanvasLayoutCheckDialog({ projectId, open, onClose, onFocusNodes
     useEffect(() => {
         if (!open) return;
         setResult(null);
+        setAssets(null);
         void load();
     }, [load, open]);
 
@@ -49,6 +53,15 @@ export function CanvasLayoutCheckDialog({ projectId, open, onClose, onFocusNodes
                 <Empty />
             ) : (
                 <div className="space-y-3">
+                    {assets ? (
+                        <div className="rounded-lg border border-stone-200 px-3 py-2 text-xs dark:border-stone-800">
+                            <p className="mb-1 text-sm">{t("canvas.layoutCheck.assets.title")}</p>
+                            <p className="text-stone-500">
+                                {t("canvas.layoutCheck.assets.summary", { total: assets.total })} · {t("canvas.layoutCheck.assets.missing", { count: assets.missing.length })} · {t("canvas.layoutCheck.assets.orphans", { count: assets.orphans.length })}
+                            </p>
+                            {assets.missing.length ? <p className="mt-1 text-amber-600">{t("canvas.layoutCheck.assets.missingList", { list: assets.missing.slice(0, 5).join(", ") })}</p> : null}
+                        </div>
+                    ) : null}
                     <div className="flex items-center justify-between text-xs text-stone-500">
                         <span>{t("canvas.layoutCheck.summary", { total: result.total, groups: result.groups })}</span>
                         <span>{result.ok ? t("canvas.layoutCheck.ok") : t("canvas.layoutCheck.issueCount", { count: result.issues.length })}</span>
