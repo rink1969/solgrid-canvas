@@ -202,13 +202,14 @@ const GROUP_LAYOUT_PADDING = 24;
 const GROUP_LAYOUT_TOP = 52;
 const GROUP_LAYOUT_GAP = 24;
 
-// 按 groupLayout 排列成员：grid 默认、horizontal 单行、vertical 单列；排完重新包住组框
+// 按 groupLayout 排列成员：free 保持原位、grid 宫格、horizontal 单行、vertical 单列；排完重新包住组框
 function layoutGroupChildren(nodes: CanvasNodeData[], groupId: string): CanvasNodeData[] {
     const group = nodes.find((node) => node.id === groupId && node.type === CanvasNodeType.Group);
     if (!group || group.metadata?.collapsed) return nodes;
     const members = nodes.filter((node) => node.type !== CanvasNodeType.Group && node.metadata?.groupId === groupId);
     if (!members.length) return nodes;
-    const layout = group.metadata?.groupLayout || "grid";
+    const layout = group.metadata?.groupLayout || "free";
+    if (layout === "free") return nodes;
     const columns = layout === "horizontal" ? members.length : layout === "vertical" ? 1 : Math.max(1, Math.ceil(Math.sqrt(members.length)));
     const cellWidth = Math.max(...members.map((node) => node.width));
     const cellHeight = Math.max(...members.map((node) => node.height));
@@ -1421,9 +1422,9 @@ function InfiniteCanvasPage() {
         const members = collectGroupMemberNodes(selectedIds, nodesRef.current);
         if (members.length < 2) return;
         const rect = getGroupWrapRect(members);
-        const createdBase = createCanvasNode(CanvasNodeType.Group, { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }, { groupLayout: "grid" });
+        const createdBase = createCanvasNode(CanvasNodeType.Group, { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }, { groupLayout: "free" });
         const created = { ...createdBase, title: nextGroupTitle(nodesRef.current, t("canvas.node.group")) };
-        const result = applyGroupSelection(selectedIds, nodesRef.current, connectionsRef.current, { ...created, position: { x: rect.x, y: rect.y }, width: rect.width, height: rect.height, metadata: { ...created.metadata, groupLayout: "grid" } });
+        const result = applyGroupSelection(selectedIds, nodesRef.current, connectionsRef.current, { ...created, position: { x: rect.x, y: rect.y }, width: rect.width, height: rect.height, metadata: { ...created.metadata, groupLayout: "free" } });
         if (!result) return;
         setNodes(layoutGroupChildren(result.nodes, result.selectedIds[0]));
         setConnections(result.connections);
@@ -1450,7 +1451,7 @@ function InfiniteCanvasPage() {
         setContextMenu(null);
     }, []);
 
-    const changeGroupLayout = useCallback((groupId: string, layout: "grid" | "horizontal" | "vertical") => {
+    const changeGroupLayout = useCallback((groupId: string, layout: "free" | "grid" | "horizontal" | "vertical") => {
         setNodes((prev) => {
             const next = prev.map((node) => (node.id === groupId ? { ...node, metadata: { ...node.metadata, groupLayout: layout } } : node));
             return layoutGroupChildren(next, groupId);
@@ -2073,12 +2074,20 @@ function InfiniteCanvasPage() {
                     const initial = initialPositions.get(node.id);
                     return initial ? { ...node, position: { x: initial.x + dx, y: initial.y + dy } } : node;
                 });
+                const movingGroup = prev.some((node) => movedIds.has(node.id) && node.type === CanvasNodeType.Group);
+                const previousGroupIds = new Set<string>();
+                for (const id of movedIds) {
+                    const groupId = prev.find((node) => node.id === id)?.metadata?.groupId;
+                    if (groupId) previousGroupIds.add(groupId);
+                }
                 const targetGroup = findGroupDropTarget(movedIds, moved);
                 if (targetGroup) {
                     const withMembership = moved.map((node) =>
                         movedIds.has(node.id) && node.type !== CanvasNodeType.Group ? { ...node, metadata: { ...node.metadata, groupId: targetGroup.id } } : node,
                     );
-                    return layoutGroupChildren(withMembership, targetGroup.id);
+                    let arranged = layoutGroupChildren(withMembership, targetGroup.id);
+                    if (!movingGroup) for (const groupId of previousGroupIds) arranged = layoutGroupChildren(arranged, groupId);
+                    return refitGroupsLocal(arranged, new Set([...previousGroupIds, targetGroup.id]));
                 }
                 const assignedGroupIds = new Set<string>();
                 const dropped = moved.map((node) => {
@@ -2090,7 +2099,9 @@ function InfiniteCanvasPage() {
                 });
                 let next = dropped;
                 for (const groupId of assignedGroupIds) next = layoutGroupChildren(next, groupId);
-                return refitGroupsLocal(next, collectGroupIds(next, movedIds));
+                // 固定布局下拖动成员也要重新吸附；自由布局保持原位，只重算组框
+                if (!movingGroup) for (const groupId of previousGroupIds) next = layoutGroupChildren(next, groupId);
+                return refitGroupsLocal(next, new Set([...collectGroupIds(next, movedIds), ...previousGroupIds]));
             });
         }
 
@@ -4769,7 +4780,7 @@ function InfiniteCanvasPage() {
                         canUngroup={contextMenu.type === "node" && canUngroupSelection}
                         locked={contextMenu.type === "node" ? Boolean(contextMenuNode?.metadata?.locked) : false}
                         isGroupNode={contextMenuNode?.type === CanvasNodeType.Group}
-                        groupLayout={contextMenuNode?.metadata?.groupLayout || "grid"}
+                        groupLayout={contextMenuNode?.metadata?.groupLayout || "free"}
                         groupColor={contextMenuNode?.metadata?.groupColor}
                         groupCollapsed={Boolean(contextMenuNode?.metadata?.collapsed)}
                         onGroupLayoutChange={

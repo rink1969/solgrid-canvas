@@ -55,7 +55,7 @@ export type CanvasNodeMetadata = {
     canvasWidth?: number;
     canvasHeight?: number;
     groupColor?: string;
-    groupLayout?: "grid" | "horizontal" | "vertical";
+    groupLayout?: "free" | "grid" | "horizontal" | "vertical";
     collapsed?: boolean;
     prompt?: string;
     status?: CanvasNodeStatus;
