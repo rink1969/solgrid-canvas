@@ -2472,7 +2472,8 @@ function InfiniteCanvasPage() {
                 nodeId: childId,
                 provider,
                 endpoint,
-                params: { prompt, references: references.filter(Boolean), count: 1, size: size ?? node.metadata?.size, ...(rawBody ? { rawBody } : {}) },
+                // 局部编辑/重绘关闭平台改写（prompt_extend），否则提示词里的硬约束会被改写 LLM 冲掉
+                params: { prompt, references: references.filter(Boolean), count: 1, size: size ?? node.metadata?.size, ...(rawBody ? { rawBody } : { prompt_extend: false }) },
             });
             solgridRunIdsRef.current.set(childId, run.id);
             try {

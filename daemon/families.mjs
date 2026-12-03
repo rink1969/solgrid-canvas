@@ -58,9 +58,19 @@ function clampImageSize(size) {
 function alibabaImage({ params, mediaUrls }) {
     const content = [{ text: String(params.prompt || "").trim() }];
     for (const url of mediaUrls.slice(0, 3)) content.push({ image: url });
+    const parameters = { size: clampImageSize(params.size), n: Math.max(1, Math.min(6, Number(params.count) || 1)) };
+    // 平台的改写 LLM / 负向提示 / 随机种子：调用方传了才下发，不改变平台默认
+    const promptExtend = params.prompt_extend ?? params.promptExtend;
+    if (promptExtend !== undefined) parameters.prompt_extend = Boolean(promptExtend);
+    const negativePrompt = params.negative_prompt ?? params.negativePrompt;
+    if (typeof negativePrompt === "string" && negativePrompt.trim()) parameters.negative_prompt = negativePrompt.trim();
+    const enableThinking = params.enable_thinking ?? params.enableThinking;
+    if (enableThinking !== undefined) parameters.enable_thinking = Boolean(enableThinking);
+    const seed = Number(params.seed);
+    if (params.seed !== undefined && Number.isFinite(seed)) parameters.seed = Math.trunc(seed);
     return {
         input: { messages: [{ role: "user", content }] },
-        parameters: { size: clampImageSize(params.size), n: Math.max(1, Math.min(6, Number(params.count) || 1)) },
+        parameters,
     };
 }
 

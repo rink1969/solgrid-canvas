@@ -382,7 +382,7 @@ const TOOLS = [
                 nodeId: { type: "string" },
                 provider: { type: "string" },
                 endpoint: { type: "string" },
-                params: { type: "object", description: "覆盖参数，如 prompt/size/count/seconds/resolution/videoMode/generateAudio" },
+                params: { type: "object", description: "覆盖参数，如 prompt/size/count/seconds/resolution/videoMode/generateAudio；alibaba-image 还支持 prompt_extend / negative_prompt / seed / enable_thinking；rawBody 直接传平台请求体（参考图需公网 https URL，本地 asset: 不会被替换）" },
                 maxCostSpark: { type: "number", description: "本次审批的预估 Spark 上限；超过则拒绝创建审批" },
             },
             required: ["projectId"],

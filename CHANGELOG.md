@@ -2,6 +2,8 @@
 
 ## Unreleased
 
++ [修复] alibaba-image 参数透传（反馈 #4）：支持 `prompt_extend` / `negative_prompt` / `seed` / `enable_thinking`；局部编辑/重绘默认 `prompt_extend:false`，普通文生图仍用平台默认。
+
 + [修复] rev 只跟踪文档内容（反馈 #3）：viewport 保存不再推进 rev / updatedAt、不计入自动快照、不广播；`apply_ops` 返回 `changed`，409 带 `changedScope: "document"`，MCP `canvas_apply_ops` 新增 `retryOnConflict`。
 
 + [修复] 局部重绘/涂鸦沿用原图像素尺寸（反馈 #6）：请求 `size` 用原图 `naturalWidth×naturalHeight`，输出尺寸不一致时提示实际尺寸；节点记录本次请求尺寸。
