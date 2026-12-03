@@ -2456,7 +2456,7 @@ function InfiniteCanvasPage() {
 
     // 图片编辑（蒙版局部修改、多角度等）统一走 solgrid：参考图用节点/蒙版资产的 storageKey
     const runSolgridImageEdit = useCallback(
-        async ({ node, prompt, references, childId, signal, useRawBody = false }: { node: CanvasNodeData; prompt: string; references: string[]; childId: string; signal: AbortSignal; useRawBody?: boolean }) => {
+        async ({ node, prompt, references, childId, signal, useRawBody = false, size }: { node: CanvasNodeData; prompt: string; references: string[]; childId: string; signal: AbortSignal; useRawBody?: boolean; size?: string }) => {
             const config = useConfigStore.getState().config;
             const provider = node.metadata?.provider || config.defaultImageTool?.provider;
             const endpoint = node.metadata?.endpoint || config.defaultImageTool?.endpoint;
@@ -2472,7 +2472,7 @@ function InfiniteCanvasPage() {
                 nodeId: childId,
                 provider,
                 endpoint,
-                params: { prompt, references: references.filter(Boolean), count: 1, size: node.metadata?.size, ...(rawBody ? { rawBody } : {}) },
+                params: { prompt, references: references.filter(Boolean), count: 1, size: size ?? node.metadata?.size, ...(rawBody ? { rawBody } : {}) },
             });
             solgridRunIdsRef.current.set(childId, run.id);
             try {
@@ -2498,6 +2498,11 @@ function InfiniteCanvasPage() {
             const maskImage = await uploadImage(payload.maskDataUrl);
             const maskNodeId = nanoid();
             const childId = nanoid();
+            // 反馈 #6：局部重绘必须沿用原图像素尺寸，掩膜坐标才能一一对应
+            const sourceMeta = node.metadata?.naturalWidth && node.metadata?.naturalHeight ? { width: node.metadata.naturalWidth, height: node.metadata.naturalHeight } : await readImageMeta(node.metadata.content);
+            const sourceWidth = Math.round(sourceMeta.width) || Math.round(node.width);
+            const sourceHeight = Math.round(sourceMeta.height) || Math.round(node.height);
+            const requestedSize = `${sourceWidth}*${sourceHeight}`;
             const source = { id: node.id, name: `${node.title || node.id}.png`, type: node.metadata.mimeType || "image/png", dataUrl: node.metadata.content, storageKey: node.metadata.storageKey };
             const maskSource = { id: maskNodeId, name: "mask.png", type: maskImage.mimeType || "image/png", dataUrl: maskImage.url, storageKey: maskImage.storageKey };
             const references = [source, maskSource];
@@ -2541,12 +2546,16 @@ function InfiniteCanvasPage() {
                     references: [source.storageKey, maskSource.storageKey].filter((key): key is string => Boolean(key)),
                     childId,
                     signal: controller.signal,
+                    size: requestedSize,
                 });
+                if (uploaded.width !== sourceWidth || uploaded.height !== sourceHeight) {
+                    message.warning(t("canvas.projectPage.maskSizeMismatch", { expected: `${sourceWidth}×${sourceHeight}`, actual: `${uploaded.width}×${uploaded.height}` }));
+                }
                 const size = fitNodeSize(uploaded.width, uploaded.height, node.width, node.height);
                 setNodes((prev) =>
                     prev.map((item) =>
                         item.id === childId
-                            ? { ...item, width: size.width, height: size.height, metadata: { ...item.metadata, ...imageMetadata(uploaded), prompt, provider: uploaded.provider, endpoint: uploaded.endpoint } }
+                            ? { ...item, width: size.width, height: size.height, metadata: { ...item.metadata, ...imageMetadata(uploaded), prompt, provider: uploaded.provider, endpoint: uploaded.endpoint, size: requestedSize } }
                             : item,
                     ),
                 );
