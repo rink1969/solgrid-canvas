@@ -2,6 +2,8 @@
 
 ## Unreleased
 
++ [修复] 画布侧栏打开即崩（`tab is not defined`）：0.3.0 的「最近改动」区块误用了父组件的 tab 状态、且 CanvasNodesTab 未接收 recentChanges；现已传入并由组件自行判断，侧栏恢复正常。
+
 + [修复] 兼容历史 op 字段：`update_node.patch.text` / `add_node.node.text` 自动映射到 `metadata.content`；工具描述与错误提示补全正文写法（正文写 `metadata.content`，`text` 为兼容别名）。
 
 + [修复] Agent 输入框发送成功后立即清空（原草稿不再残留）；发送失败恢复原文并保留期间新输入；外部清空只在非组字期执行，不影响输入法组字与光标。
