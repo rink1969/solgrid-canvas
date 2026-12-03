@@ -60,7 +60,7 @@ import { usePluginHost } from "@/pages/canvas/hooks/use-plugin-host";
 import { buildCanvasResourceReferences, buildNodeMentionReferences, getGroupResourceNodes, isCanvasReferenceNode, type CanvasResourceReference } from "@/lib/canvas/canvas-resource-references";
 import { exportCanvasProjects } from "@/lib/canvas/canvas-export";
 import { applyNodeConfigPatch, audioMetadata, buildAudioGenerationMetadata, buildImageGenerationMetadata, createCanvasNode, imageMetadata, videoMetadata } from "@/lib/canvas/canvas-node-factory";
-import { applyGroupSelection, applyUngroupSelection, canGroupSelectedNodes, canUngroupSelectedNodes, collectGroupMemberNodes, findContainingGroupId, findGroupDropTarget, focusViewportForNode, getConnectionTargetAnchor, getGroupWrapRect, normalizeConnection, snapNodesIntoGroup } from "@/lib/canvas/canvas-node-geometry";
+import { applyGroupSelection, applyUngroupSelection, canGroupSelectedNodes, canUngroupSelectedNodes, collectGroupMemberNodes, findContainingGroupId, findGroupDropTarget, focusViewportForNode, getConnectionTargetAnchor, getGroupWrapRect, nodeBounds, normalizeConnection, snapNodesIntoGroup } from "@/lib/canvas/canvas-node-geometry";
 import {
     audioExtension,
     buildAngleLabel,
@@ -158,26 +158,26 @@ function applyGeneratedVideo(item: CanvasNodeData, video: UploadedFile, extra: C
 const SNAP_SCREEN_PX = 8;
 
 // 拖动时的对象吸附：拿移动集合的左/中/右边与静止节点的对应边比较，取最近的一条参考线
-function computeSnap(nodes, movedIds, dx, dy, scale) {
+function computeSnap(nodes: CanvasNodeData[], movedIds: Set<string>, dx: number, dy: number, scale: number) {
     const threshold = SNAP_SCREEN_PX / Math.max(0.05, scale);
     const moved = nodes.filter((node) => movedIds.has(node.id));
     const fixed = nodes.filter((node) => !movedIds.has(node.id));
     if (!moved.length || !fixed.length) return { dx, dy, guideX: null, guideY: null };
-    const edgesX = (node) => [node.position.x, node.position.x + node.width / 2, node.position.x + node.width];
-    const edgesY = (node) => [node.position.y, node.position.y + node.height / 2, node.position.y + node.height];
-    let bestX = null;
-    let bestY = null;
+    const edgesX = (node: CanvasNodeData) => [node.position.x, node.position.x + node.width / 2, node.position.x + node.width];
+    const edgesY = (node: CanvasNodeData) => [node.position.y, node.position.y + node.height / 2, node.position.y + node.height];
+    let bestX: { delta: number; guide: number } | null = null;
+    let bestY: { delta: number; guide: number } | null = null;
     for (const target of fixed) {
         const fixedX = edgesX(target);
         const fixedY = edgesY(target);
         for (const node of moved) {
-            for (const value of edgesX({ ...node, position: { x: node.position.x + dx } })) {
+            for (const value of edgesX({ ...node, position: { x: node.position.x + dx, y: node.position.y } })) {
                 for (const anchor of fixedX) {
                     const delta = anchor - value;
                     if (Math.abs(delta) <= threshold && (!bestX || Math.abs(delta) < Math.abs(bestX.delta))) bestX = { delta, guide: anchor };
                 }
             }
-            for (const value of edgesY({ ...node, position: { y: node.position.y + dy } })) {
+            for (const value of edgesY({ ...node, position: { x: node.position.x, y: node.position.y + dy } })) {
                 for (const anchor of fixedY) {
                     const delta = anchor - value;
                     if (Math.abs(delta) <= threshold && (!bestY || Math.abs(delta) < Math.abs(bestY.delta))) bestY = { delta, guide: anchor };
@@ -4124,7 +4124,6 @@ function InfiniteCanvasPage() {
                             showImageInfo={showImageInfo}
                             showNodeLabels={showNodeLabels}
                             remoteHighlighted={remoteHighlightIds.has(node.id)}
-                    showNodeLabels={showNodeLabels}
                             mentionReferences={mentionReferencesByNodeId.get(node.id) || EMPTY_REFERENCES}
                             pluginHost={pluginHost}
                             registryVersion={nodeRegistryVersion}
@@ -4277,6 +4276,7 @@ function InfiniteCanvasPage() {
                     canRedo={historyState.canRedo}
                     backgroundMode={backgroundMode}
                     showImageInfo={showImageInfo}
+                    showNodeLabels={showNodeLabels}
                     onAddImage={() => createNode(CanvasNodeType.Image)}
                     onAddVideo={() => createNode(CanvasNodeType.Video)}
                     onAddAudio={() => createNode(CanvasNodeType.Audio)}
@@ -4335,8 +4335,6 @@ function InfiniteCanvasPage() {
                         }}
                         onGroup={groupSelection}
                         onUngroup={ungroupSelection}
-                        onAlign={alignSelected}
-                        onDistribute={distributeSelected}
                         onDelete={() => {
                             if (contextMenu.type === "node") {
                                 deleteNodes(new Set([contextMenu.nodeId]));

@@ -62,6 +62,8 @@ type CanvasNodeProps = {
     onContextMenu: (event: React.MouseEvent, nodeId: string) => void;
     // 浏览/只读模式：禁用一切写操作（拖动/缩放/编辑/改名），查看与播放保留
     readOnly?: boolean;
+    showNodeLabels?: boolean;
+    remoteHighlighted?: boolean;
 };
 
 type NodeContentRendererProps = {
@@ -129,6 +131,8 @@ export const CanvasNode = React.memo(function CanvasNode({
     onSelectReference,
     onContextMenu,
     readOnly = false,
+    showNodeLabels = false,
+    remoteHighlighted = false,
 }: CanvasNodeProps) {
     const theme = canvasThemes[useThemeStore((state) => state.theme)];
     const { t } = useTranslation();

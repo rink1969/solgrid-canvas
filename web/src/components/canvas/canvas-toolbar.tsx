@@ -34,6 +34,7 @@ export function CanvasToolbar({
     onCanvasToolChange,
     onBackgroundModeChange,
     onShowImageInfoChange,
+    onShowNodeLabelsChange,
     onFocusSelected,
     readOnly = false,
     onToggleReadOnly,

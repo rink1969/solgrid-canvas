@@ -2,6 +2,8 @@
 
 ## Unreleased
 
++ [修复] 画布节点渲染崩溃（`showNodeLabels is not defined` / `remoteHighlighted`）：补齐 CanvasNode / CanvasToolbar 的 prop 声明与传参，并修掉对齐属性误挂右键菜单、吸附函数类型、`nodeBounds` 导入等一批类型遗漏；`tsc --noEmit` 与 Vite 转换阶段通过。
+
 + [修复] 画布侧栏打开即崩（`tab is not defined`）：0.3.0 的「最近改动」区块误用了父组件的 tab 状态、且 CanvasNodesTab 未接收 recentChanges；现已传入并由组件自行判断，侧栏恢复正常。
 
 + [修复] 兼容历史 op 字段：`update_node.patch.text` / `add_node.node.text` 自动映射到 `metadata.content`；工具描述与错误提示补全正文写法（正文写 `metadata.content`，`text` 为兼容别名）。
