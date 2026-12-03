@@ -27,7 +27,7 @@ import { cropDataUrl, splitDataUrl, upscaleDataUrl } from "@/lib/canvas/canvas-i
 import { fitNodeSize, nodeSizeFromRatio } from "@/lib/canvas/canvas-node-size";
 import { captureVideoFrame, type VideoFramePosition } from "@/lib/canvas/canvas-video-frame";
 import { App, Button, Modal } from "antd";
-import { NODE_DEFAULT_SIZE, getNodeSpec } from "@/constant/canvas";
+import { DEFAULT_GROUP_COLOR, NODE_DEFAULT_SIZE, getNodeSpec } from "@/constant/canvas";
 import { ActiveConnectionPath, ConnectionPath } from "@/components/canvas/canvas-connections";
 import { CanvasConfigComposer } from "@/components/canvas/canvas-config-composer";
 import { CanvasConfigNodePanel } from "@/components/canvas/canvas-config-node-panel";
@@ -1215,7 +1215,10 @@ function InfiniteCanvasPage() {
                       }
                     : undefined;
             const newNode = createCanvasNode(type, targetPosition, configMetadata);
-            if (type === CanvasNodeType.Group) newNode.title = nextGroupTitle(nodesRef.current, t("canvas.node.group"));
+            if (type === CanvasNodeType.Group) {
+                newNode.title = nextGroupTitle(nodesRef.current, t("canvas.node.group"));
+                newNode.metadata = { ...newNode.metadata, groupColor: DEFAULT_GROUP_COLOR, groupLayout: "free" };
+            }
 
             setNodes((prev) => [...prev, newNode]);
             setSelectedNodeIds(new Set([newNode.id]));
@@ -1428,9 +1431,9 @@ function InfiniteCanvasPage() {
         const members = collectGroupMemberNodes(selectedIds, nodesRef.current);
         if (members.length < 2) return;
         const rect = getGroupWrapRect(members);
-        const createdBase = createCanvasNode(CanvasNodeType.Group, { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }, { groupLayout: "free" });
+        const createdBase = createCanvasNode(CanvasNodeType.Group, { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }, { groupLayout: "free", groupColor: DEFAULT_GROUP_COLOR });
         const created = { ...createdBase, title: nextGroupTitle(nodesRef.current, t("canvas.node.group")) };
-        const result = applyGroupSelection(selectedIds, nodesRef.current, connectionsRef.current, { ...created, position: { x: rect.x, y: rect.y }, width: rect.width, height: rect.height, metadata: { ...created.metadata, groupLayout: "free" } });
+        const result = applyGroupSelection(selectedIds, nodesRef.current, connectionsRef.current, { ...created, position: { x: rect.x, y: rect.y }, width: rect.width, height: rect.height, metadata: { ...created.metadata, groupLayout: "free", groupColor: DEFAULT_GROUP_COLOR } });
         if (!result) return;
         setNodes(layoutGroupChildren(result.nodes, result.selectedIds[0]));
         setConnections(result.connections);
@@ -1465,7 +1468,7 @@ function InfiniteCanvasPage() {
         setContextMenu(null);
     }, []);
 
-    const changeGroupColor = useCallback((groupId: string, groupColor: string | undefined) => {
+    const changeGroupColor = useCallback((groupId: string, groupColor: string) => {
         setNodes((prev) => prev.map((node) => (node.id === groupId ? { ...node, metadata: { ...node.metadata, groupColor } } : node)));
         setContextMenu(null);
     }, [t]);

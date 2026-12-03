@@ -10,6 +10,9 @@ type CanvasNodeSpec = {
     metadata?: CanvasNodeMetadata;
 };
 
+export const GROUP_COLORS = ["#64748b", "#f59e0b", "#ef4444", "#10b981", "#3b82f6", "#a855f7"] as const;
+export const DEFAULT_GROUP_COLOR = GROUP_COLORS[0];
+
 export const NODE_DEFAULT_SIZE = {
     [CanvasNodeType.Image]: { width: 340, height: 240, get title() { return i18n.t("canvas.nodeTypes.image"); } },
     [CanvasNodeType.Text]: { width: 340, height: 240, get title() { return i18n.t("canvas.nodeTypes.text"); } },

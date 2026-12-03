@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { App, Dropdown, Modal, Segmented, Tooltip } from "antd";
-import { ChevronDown, ChevronUp, Columns3, Copy, Download, Ellipsis, FolderPlus, Grid2x2, Image as ImageIcon, Info, Lock, LockOpen, Maximize2, MessageSquare, Minus, Move, Music2, Palette, PenTool, Plus, RefreshCw, Rows3, Scissors, Settings2, Trash2, Ungroup, Upload, Video } from "lucide-react";
+import { ChevronDown, ChevronUp, Columns3, Copy, Download, Ellipsis, FolderPlus, Grid2x2, Grip, Image as ImageIcon, Info, Lock, LockOpen, Maximize2, MessageSquare, Minus, Move, Music2, Palette, PenTool, Plus, RefreshCw, Rows3, Scissors, Settings2, Trash2, Ungroup, Upload, Video } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { canvasThemes } from "@/lib/canvas-theme";
+import { DEFAULT_GROUP_COLOR, GROUP_COLORS } from "@/constant/canvas";
 import { daemonApi } from "@/services/api/daemon";
 import { getNodeDefinition } from "@/lib/canvas/node-registry";
 import { formatBytes, getDataUrlByteSize } from "@/lib/image-utils";
@@ -41,7 +42,7 @@ type CanvasNodeHoverToolbarProps = {
     onDelete: (node: CanvasNodeData) => void;
     onUngroup?: (node: CanvasNodeData) => void;
     onGroupLayoutChange?: (node: CanvasNodeData, layout: "free" | "grid" | "horizontal" | "vertical") => void;
-    onGroupColorChange?: (node: CanvasNodeData, color: string | undefined) => void;
+    onGroupColorChange?: (node: CanvasNodeData, color: string) => void;
     onToggleGroupCollapsed?: (node: CanvasNodeData) => void;
     onToggleGroupLock?: (node: CanvasNodeData) => void;
     onSendToWhiteboard?: (node: CanvasNodeData) => void;
@@ -242,7 +243,7 @@ export function CanvasNodeHoverToolbar({
                                 <Tooltip title={t("canvas.node.groupLayout")}>
                                     <button type="button" className="flex h-12 items-center px-1.5" disabled={node.metadata?.collapsed || node.metadata?.locked} aria-label={t("canvas.node.groupLayout")}>
                                         <span className="flex h-9 items-center gap-1.5 rounded-lg px-2 hover:bg-[#f0f0f1]">
-                                            {node.metadata?.groupLayout === "grid" ? <Grid2x2 className="size-4" /> : node.metadata?.groupLayout === "horizontal" ? <Rows3 className="size-4" /> : node.metadata?.groupLayout === "vertical" ? <Columns3 className="size-4" /> : <Move className="size-4" />}
+                                            <Grip className="size-4" />
                                         </span>
                                     </button>
                                 </Tooltip>
@@ -253,25 +254,25 @@ export function CanvasNodeHoverToolbar({
                                 trigger={["click"]}
                                 onOpenChange={setGroupMenuOpen}
                                 menu={{
-                                    items: [undefined, "#64748b", "#f59e0b", "#ef4444", "#10b981", "#3b82f6", "#a855f7"].map((color) => ({
-                                        key: color || "none",
+                                    items: GROUP_COLORS.map((color) => ({
+                                        key: color,
                                         label: (
-                                            <span className="flex items-center gap-2">
-                                                <span className="inline-block size-3 rounded-full border" style={{ background: color || "transparent", borderColor: color || "#94a3b8" }} />
-                                                {color || t("canvas.node.groupColorNone")}
+                                            <span className="flex justify-center">
+                                                <span className="inline-block size-4 rounded-full border border-black/10" style={{ background: color }} />
                                             </span>
                                         ),
                                     })),
                                     selectable: true,
-                                    selectedKeys: [node.metadata?.groupColor || "none"],
-                                    onClick: ({ key }) => onGroupColorChange(node, key === "none" ? undefined : key),
+                                    selectedKeys: [node.metadata?.groupColor || DEFAULT_GROUP_COLOR],
+                                    style: { minWidth: 48 },
+                                    onClick: ({ key }) => onGroupColorChange(node, key),
                                 }}
                             >
                                 <Tooltip title={t("canvas.node.groupColor")}>
                                     <button type="button" className="flex h-12 items-center px-1.5" disabled={node.metadata?.locked} aria-label={t("canvas.node.groupColor")}>
                                         <span className="flex h-9 items-center gap-1 rounded-lg px-2 hover:bg-[#f0f0f1]">
                                             <Palette className="size-4" />
-                                            <span className="inline-block size-2.5 rounded-full border" style={{ background: node.metadata?.groupColor || "transparent", borderColor: node.metadata?.groupColor || "#94a3b8" }} />
+                                            <span className="inline-block size-2.5 rounded-full border" style={{ background: node.metadata?.groupColor || DEFAULT_GROUP_COLOR, borderColor: node.metadata?.groupColor || DEFAULT_GROUP_COLOR }} />
                                         </span>
                                     </button>
                                 </Tooltip>
