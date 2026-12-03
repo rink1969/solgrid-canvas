@@ -26,7 +26,7 @@ const BUILTIN_DEFINITIONS: CanvasNodeDefinition[] = [
     { type: CanvasNodeType.Audio, title: i18n.t("assets.kinds.audio"), icon: <Music2 className={iconClass} />, minimapColor: "#a855f7", resource: builtinResource },
     { type: CanvasNodeType.Config, title: i18n.t("canvas.configNode.title"), icon: <Settings2 className={iconClass} />, minimapColor: "#60a5fa", hasSourceHandle: false },
     { type: CanvasNodeType.Group, title: i18n.t("canvas.node.group"), icon: <Group className={iconClass} />, minimapColor: "#94a3b8" },
-    { type: CanvasNodeType.Zone, title: i18n.t("canvas.nodeTypes.zone"), icon: <Frame className={iconClass} />, minimapColor: "#64748b", hasSourceHandle: false },
+    { type: CanvasNodeType.Zone, title: i18n.t("canvas.nodeTypes.zone"), icon: <Frame className={iconClass} />, minimapColor: "#64748b", hasSourceHandle: false, hidePanel: true },
 ].map((def) => {
     const spec = NODE_SPECS[def.type];
     return { ...def, title: spec.title, defaultSize: { width: spec.width, height: spec.height }, defaultMetadata: spec.metadata };

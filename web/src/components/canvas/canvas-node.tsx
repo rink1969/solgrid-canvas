@@ -146,6 +146,7 @@ export const CanvasNode = React.memo(function CanvasNode({
     const hasVideoContent = data.type === CanvasNodeType.Video && Boolean(data.metadata?.content);
     const hasAudioContent = data.type === CanvasNodeType.Audio && Boolean(data.metadata?.content);
     const isGroup = data.type === CanvasNodeType.Group;
+    const isZone = data.type === CanvasNodeType.Zone;
     // 几何锁定：只禁用拖动/缩放手柄/删除（UI 侧），内容仍可编辑
     const isLocked = Boolean(data.metadata?.locked);
     // 生成失败/重试时保留上一次已产出的内容，避免产物在界面上“消失”
@@ -332,7 +333,7 @@ export const CanvasNode = React.memo(function CanvasNode({
     return (
         <div
             data-node-id={data.id}
-            className={`node-element group/node absolute flex select-none flex-col transition-shadow duration-200 ${isGroup ? "z-[5]" : isEditingTitle || hovered || isSelected ? "z-[75]" : "z-10"} ${referenceSelectionState === "available" ? "cursor-pointer" : referenceSelectionState || isLocked ? "cursor-not-allowed" : ""}`}
+            className={`node-element group/node absolute flex select-none flex-col transition-shadow duration-200 ${isGroup || isZone ? "z-[5]" : isEditingTitle || hovered || isSelected ? "z-[75]" : "z-10"} ${referenceSelectionState === "available" ? "cursor-pointer" : referenceSelectionState || isLocked ? "cursor-not-allowed" : ""}`}
             style={{
                 transform: `translate(${data.position.x}px, ${data.position.y}px)`,
                 width: data.width,
@@ -411,9 +412,9 @@ export const CanvasNode = React.memo(function CanvasNode({
             <div
                 className="relative h-full w-full overflow-visible rounded-3xl border-2"
                 style={{
-                    background: isGroup ? "transparent" : hasImageContent || hasVideoContent || transparentBg ? "transparent" : theme.node.fill,
-                    borderColor: isGroup ? (isGroupDropTarget || isActive ? selectionBlue : theme.node.stroke) : hasImageContent ? imageBorderColor : isActive ? selectionBlue : isRelated ? theme.node.muted : transparentBg ? "transparent" : theme.node.stroke,
-                    borderStyle: isGroup ? "dashed" : "solid",
+                    background: isGroup || isZone ? "transparent" : hasImageContent || hasVideoContent || transparentBg ? "transparent" : theme.node.fill,
+                    borderColor: isGroup || isZone ? (isGroupDropTarget || isActive ? selectionBlue : theme.node.stroke) : hasImageContent ? imageBorderColor : isActive ? selectionBlue : isRelated ? theme.node.muted : transparentBg ? "transparent" : theme.node.stroke,
+                    borderStyle: isGroup || isZone ? "dashed" : "solid",
                     boxShadow: isGroupDropTarget ? `0 0 0 2px ${selectionBlue}66, inset 0 0 0 999px ${selectionBlue}10` : isActive ? `0 0 0 1px ${selectionBlue}55` : isRelated ? `0 0 0 1px ${theme.node.muted}55, 0 18px 48px rgba(0,0,0,.14)` : undefined,
                     ...(remoteHighlighted ? { boxShadow: "0 0 0 3px rgba(245,158,11,.75)" } : {}),
                 }}
@@ -454,7 +455,7 @@ export const CanvasNode = React.memo(function CanvasNode({
                     className={`relative flex h-full w-full items-center justify-center rounded-[inherit] ${isBatchRoot ? "overflow-visible" : "overflow-hidden"}`}
                     style={
                         {
-                            background: isGroup ? "transparent" : hasImageContent || hasVideoContent || transparentBg ? "transparent" : theme.node.fill,
+                            background: isGroup || isZone ? "transparent" : hasImageContent || hasVideoContent || transparentBg ? "transparent" : theme.node.fill,
                             pointerEvents: contentInteractive ? undefined : "none",
                         } as React.CSSProperties
                     }
@@ -567,7 +568,7 @@ const nodeContentRenderers = {
 
 function ZoneNodeContent({ node, theme }: NodeContentRendererProps) {
     return (
-        <div className="flex h-full w-full flex-col rounded-[inherit] border-2 border-dashed" style={{ borderColor: theme.node.stroke }}>
+        <div className="flex h-full w-full flex-col rounded-[inherit]">
             <span className="px-3 py-2 text-xs font-medium opacity-60" style={{ color: theme.node.text }}>
                 {node.title || "分区"}
             </span>
