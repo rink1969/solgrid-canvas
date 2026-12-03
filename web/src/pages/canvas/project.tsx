@@ -189,6 +189,13 @@ function computeSnap(nodes: CanvasNodeData[], movedIds: Set<string>, dx: number,
     return { dx: dx + (bestX?.delta || 0), dy: dy + (bestY?.delta || 0), guideX: bestX?.guide ?? null, guideY: bestY?.guide ?? null };
 }
 
+function nextGroupTitle(nodes: CanvasNodeData[], base: string) {
+    const used = new Set(nodes.filter((node) => node.type === CanvasNodeType.Group).map((node) => node.title || ""));
+    let index = 1;
+    while (used.has(`${base} ${index}`)) index += 1;
+    return `${base} ${index}`;
+}
+
 const GROUP_LAYOUT_PADDING = 24;
 const GROUP_LAYOUT_TOP = 52;
 const GROUP_LAYOUT_GAP = 24;
@@ -1186,6 +1193,7 @@ function InfiniteCanvasPage() {
                       }
                     : undefined;
             const newNode = createCanvasNode(type, targetPosition, configMetadata);
+            if (type === CanvasNodeType.Group) newNode.title = nextGroupTitle(nodesRef.current, t("canvas.node.group"));
 
             setNodes((prev) => [...prev, newNode]);
             setSelectedNodeIds(new Set([newNode.id]));
@@ -1281,7 +1289,8 @@ function InfiniteCanvasPage() {
         const members = collectGroupMemberNodes(selectedIds, nodesRef.current);
         if (members.length < 2) return;
         const rect = getGroupWrapRect(members);
-        const created = createCanvasNode(CanvasNodeType.Group, { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }, { groupLayout: "grid" });
+        const createdBase = createCanvasNode(CanvasNodeType.Group, { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }, { groupLayout: "grid" });
+        const created = { ...createdBase, title: nextGroupTitle(nodesRef.current, t("canvas.node.group")) };
         const result = applyGroupSelection(selectedIds, nodesRef.current, connectionsRef.current, { ...created, position: { x: rect.x, y: rect.y }, width: rect.width, height: rect.height, metadata: { ...created.metadata, groupLayout: "grid" } });
         if (!result) return;
         setNodes(layoutGroupChildren(result.nodes, result.selectedIds[0]));
@@ -1320,7 +1329,7 @@ function InfiniteCanvasPage() {
     const changeGroupColor = useCallback((groupId: string, groupColor: string | undefined) => {
         setNodes((prev) => prev.map((node) => (node.id === groupId ? { ...node, metadata: { ...node.metadata, groupColor } } : node)));
         setContextMenu(null);
-    }, []);
+    }, [t]);
 
     const ungroupSelection = useCallback((ids?: Set<string>) => {
         const targetIds = ids || selectedNodeIdsRef.current;
