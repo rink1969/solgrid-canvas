@@ -130,6 +130,12 @@ try {
     const badMeta = await api("POST", "/api/projects/smoke1/ops", { ops: [{ type: "update_meta", patch: { bogusFlag: true } }] });
     check("update_meta 未知字段被拒", badMeta.status === 400 && /未知字段/.test(badMeta.json.message || ""), JSON.stringify(badMeta.json).slice(0, 160));
 
+    // 历史脚本兼容：顶层 text 映射到 metadata.content，且 metadata 浅合并不丢字段
+    const legacyAdd = await api("POST", "/api/projects/smoke1/ops", { ops: [{ type: "add_node", node: { id: "legacy", type: "text", title: "legacy", position: { x: 0, y: 0 }, width: 120, height: 120, text: "历史正文", metadata: { content: "旧内容", status: "success" } } }] });
+    const legacyUpdate = await api("POST", "/api/projects/smoke1/ops", { ops: [{ type: "update_node", id: "legacy", patch: { text: "更新后的正文" } }] });
+    const legacyState = await api("GET", "/api/projects/smoke1");
+    const legacyNode = legacyState.json?.project?.nodes?.find((node) => node.id === "legacy");
+    check("patch.text 兼容并保留其他 metadata", legacyAdd.status === 200 && legacyUpdate.status === 200 && legacyNode?.metadata?.content === "更新后的正文" && legacyNode?.metadata?.status === "success" && legacyNode?.text === undefined, JSON.stringify(legacyNode).slice(0, 200));
     const placed = await api("POST", "/api/projects/smoke1/ops", {
         ops: [
             { type: "place_nodes", placements: [{ id: "n1", x: 11.6, y: -20.4 }] },

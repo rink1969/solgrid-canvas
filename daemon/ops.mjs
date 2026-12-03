@@ -1,13 +1,13 @@
 // 增量 op：画布改动不再整份覆盖，按 op 应用（Agent 的 canvas_apply_ops 复用同一套）
 const META_KEYS = ["title", "backgroundMode", "showImageInfo", "showNodeLabels", "viewport", "activeChatId", "chatSessions"];
 // update_node/add_node 的已知字段：写错字段名（w/h/nodeType…）直接报错，不再静默丢弃
-const NODE_PATCH_KEYS = ["type", "title", "position", "x", "y", "width", "height", "metadata"];
-const NODE_ADD_KEYS = ["id", "type", "title", "position", "x", "y", "width", "height", "metadata", "x-solgrid"];
+const NODE_PATCH_KEYS = ["type", "title", "text", "position", "x", "y", "width", "height", "metadata"];
+const NODE_ADD_KEYS = ["id", "type", "title", "text", "position", "x", "y", "width", "height", "metadata", "x-solgrid"];
 
 function assertKeys(object, allowed, label) {
     const unknown = Object.keys(object || {}).filter((key) => !allowed.includes(key));
     if (!unknown.length) return;
-    throw Object.assign(new Error(`${label} 含未知字段：${unknown.join(", ")}（几何用 position:{x,y}/width/height，改标题用顶层 title）`), { code: "invalid_op" });
+    throw Object.assign(new Error(`${label} 含未知字段：${unknown.join(", ")}（几何用 position:{x,y}/width/height，改标题用顶层 title，正文写 metadata.content 或兼容字段 text）`), { code: "invalid_op" });
 }
 
 const GROUP_PADDING = 24;
@@ -102,6 +102,13 @@ function normalizeGeometry(node, current) {
 
 function normalizeAddedNode(node) {
     const ext = node["x-solgrid"] || {};
+    let next = node;
+    // 历史脚本兼容：顶层 text 等价于 metadata.content
+    if (next.text !== undefined) {
+        ensure(typeof next.text === "string", "add_node.node.text 必须是字符串");
+        next = { ...next, metadata: { ...(next.metadata || {}), content: next.text } };
+        delete next.text;
+    }
     let type = node.type;
     if (type === "file") {
         const mime = String(node.metadata?.mimeType || node.metadata?.mime || "");
@@ -110,7 +117,7 @@ function normalizeAddedNode(node) {
         ensure(type && type !== "file", "add_node 的 type=file 需要 x-solgrid.nodeType 或 metadata.mimeType（image/video/audio）");
     }
     ensure(typeof type === "string" && type.length > 0, "add_node 需要 node.type");
-    return normalizeGeometry({ ...node, type });
+    return normalizeGeometry({ ...next, type });
 }
 
 export function validateProjectPayload(project) {
@@ -183,6 +190,12 @@ export function applyOps(store, projectId, ops) {
                 const current = nodes.get(op.id);
                 ensure(op.patch?.id === undefined || op.patch.id === op.id, "update_node 不允许修改节点 id");
                 assertKeys(op.patch || {}, NODE_PATCH_KEYS, "update_node.patch");
+                // 历史脚本兼容：patch.text 等价于 patch.metadata.content
+                if (op.patch?.text !== undefined) {
+                    ensure(typeof op.patch.text === "string", "update_node.patch.text 必须是字符串");
+                    op.patch = { ...op.patch, metadata: { ...(op.patch.metadata || {}), content: op.patch.text } };
+                    delete op.patch.text;
+                }
                 if (op.patch?.title === undefined && op.patch?.metadata && "title" in op.patch.metadata) {
                     throw Object.assign(new Error("改节点标题请用顶层 patch.title，不要写 metadata.title（update_meta 改的是画布标题）"), { code: "invalid_op" });
                 }

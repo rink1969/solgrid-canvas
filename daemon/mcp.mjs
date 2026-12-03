@@ -301,7 +301,7 @@ const TOOLS = [
     {
         name: "canvas_apply_ops",
         description:
-            "批量修改画布，原子生效。每个 op 用 type 判别：add_node{node} / update_node{id,patch} / remove_nodes{ids} / add_edge{edge} / remove_edges{ids} / update_meta{patch} / move_nodes{ids,dx,dy} / place_nodes{placements:[{id,x,y}]} / set_viewport{viewport}。add_node.node 需 {id,type,position:{x,y},width,height}；add_edge.edge 需 {id,fromNodeId,toNodeId}；update_node.patch 几何字段用 position:{x,y}, width,height（也兼容顶层 x/y）；⚠ 改节点标题用顶层 patch.title（不是 metadata.title）；写错/未知字段会直接报错。update_meta 可写 title/backgroundMode/showImageInfo/viewport/activeChatId/chatSessions；⚠ viewport 是项目级单值，改了会搬动正在看画布的人，汇报用请勿改。返回新 rev。可传 idempotencyKey，重复提交同一批 ops 时只生效一次；失败时返回 failedOpIndex 便于定位。",
+            "批量修改画布，原子生效。每个 op 用 type 判别：add_node{node} / update_node{id,patch} / remove_nodes{ids} / add_edge{edge} / remove_edges{ids} / update_meta{patch} / move_nodes{ids,dx,dy} / place_nodes{placements:[{id,x,y}]} / set_viewport{viewport}。add_node.node 需 {id,type,position:{x,y},width,height}；add_edge.edge 需 {id,fromNodeId,toNodeId}；update_node.patch 可写 type/title/position/x/y/width/height/metadata；几何用 position:{x,y}、width、height（也兼容顶层 x/y）；节点正文写 patch.metadata.content（历史字段 patch.text 仍兼容）；add_node.node 同样兼容顶层 text。⚠ 改节点标题用顶层 patch.title（不是 metadata.title）；节点 type 可直接改，落库会自动映射 JSON Canvas 类型；写错/未知字段会直接报错。update_meta 可写 title/backgroundMode/showImageInfo/showNodeLabels/viewport/activeChatId/chatSessions；⚠ viewport 是项目级单值，改了会搬动正在看画布的人，汇报用请勿改。返回新 rev。可传 idempotencyKey，重复提交同一批 ops 时只生效一次；失败时返回 failedOpIndex 便于定位。",
         inputSchema: {
             type: "object",
             properties: {
