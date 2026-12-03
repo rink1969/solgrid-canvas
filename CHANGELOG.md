@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-+ [修复] 反推提示词（反馈 #7）：点击后直接调用已配置文本模型读图，流式写入新建文本节点；不再创建无法生成的文本配置节点，失败时提示检查文本模型配置。
++ [修复] 反推提示词（反馈 #7）：点击后创建文本节点并把图片本地路径交给已连接的本地 Agent，由 Agent 用文件工具读图后 `canvas_write_text` 写回；不依赖 solgrid 文本模型，Agent 不支持读图时写入原因。
 
 + [修复] alibaba-image 参数透传（反馈 #4）：支持 `prompt_extend` / `negative_prompt` / `seed` / `enable_thinking`；局部编辑/重绘默认 `prompt_extend:false`，普通文生图仍用平台默认。
 

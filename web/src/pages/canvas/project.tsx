@@ -13,7 +13,7 @@ import { daemonApi } from "@/services/api/daemon";
 import { requestAudioGeneration, storeGeneratedAudio } from "@/services/api/audio";
 import { createVideoGenerationTask, isVideoTaskFailed, storeGeneratedVideo, waitForVideoGenerationTask } from "@/services/api/video";
 import { defaultConfig, useConfigStore, useEffectiveConfig } from "@/stores/use-config-store";
-import { ensureImagePreview, imageToDataUrl, uploadImage } from "@/services/image-storage";
+import { ensureImagePreview, uploadImage } from "@/services/image-storage";
 import { setActiveProjectId } from "@/lib/canvas/active-project";
 import { uploadMediaFile, type UploadedFile } from "@/services/file-storage";
 import { nanoid } from "nanoid";
@@ -2378,43 +2378,38 @@ function InfiniteCanvasPage() {
             setSelectedConnectionId(null);
             setDialogNodeId(textNode.id);
             setContextMenu(null);
+            useAgentStore.getState().openPanel();
 
-            // 直接用已配置的文本模型读图反推，不再创建一个不能生成的文本配置节点
-            const controller = startGenerationRequest(textNode.id, node.id, textNode.id);
-            setRunningNodeId(textNode.id);
-            try {
-                const imageUrl = await imageToDataUrl({ url: node.metadata.content, storageKey: node.metadata.storageKey });
-                const messages = [
-                    {
-                        role: "user" as const,
-                        content: [
-                            { type: "text" as const, text: preset },
-                            { type: "image_url" as const, image_url: { url: imageUrl } },
-                        ],
-                    },
-                ];
-                const textConfig = { ...effectiveConfig, model: effectiveConfig.textModel || effectiveConfig.model };
-                const answer = await requestImageQuestion(
-                    textConfig,
-                    messages,
-                    (text) => {
-                        setNodes((prev) => prev.map((item) => (item.id === textNode.id ? { ...item, metadata: { ...item.metadata, content: text, status: NODE_STATUS_LOADING, errorDetails: undefined } } : item)));
-                    },
-                    { signal: controller.signal },
-                );
-                setNodes((prev) => prev.map((item) => (item.id === textNode.id ? { ...item, metadata: { ...item.metadata, content: answer, status: NODE_STATUS_SUCCESS, errorDetails: undefined } } : item)));
-            } catch (error) {
-                if (isGenerationCanceled(error)) return;
-                const detail = error instanceof Error ? error.message : t("canvas.projectPage.generationFailed");
-                const errorDetails = `${detail}；${t("canvas.projectPage.reverseFailedHint")}`;
+            // 本地 Agent 读图：提示词里给图片的本地路径，由 Agent 用文件工具读取
+            const fileName = /^asset:[^/]+\/(.+)$/.exec(node.metadata?.storageKey || "")?.[1];
+            if (!fileName) {
+                const errorDetails = t("canvas.projectPage.reverseNoAsset");
                 message.error(errorDetails);
-                setNodes((prev) => prev.map((item) => (item.id === textNode.id ? { ...item, metadata: { ...item.metadata, status: NODE_STATUS_ERROR, errorDetails, content: item.metadata?.content || preset } } : item)));
-            } finally {
-                finishGenerationRequest(textNode.id, controller);
-                setRunningNodeId(null);
+                setNodes((prev) => prev.map((item) => (item.id === textNode.id ? { ...item, metadata: { ...item.metadata, status: NODE_STATUS_ERROR, errorDetails, content: preset } } : item)));
+                return;
             }
+            const meta = await daemonApi.getMeta().catch(() => null);
+            const separator = meta?.projectsDir?.includes("\\") ? "\\" : "/";
+            const projectDir = meta?.projectsDir ? `${meta.projectsDir.replace(/[\\/]+$/, "")}${separator}${projectId}` : "";
+            const localPath = projectDir ? `${projectDir}${separator}assets${separator}${fileName}` : `assets/${fileName}`;
+            const instruction = [
+                `请为画布文本节点 ${textNode.id} 反推提示词，并调用 canvas_write_text 写入该节点。`,
+                `projectId=${projectId}，nodeId=${textNode.id}。只修改这个节点，不要新建节点、不要修改其他节点。`,
+                `图片本地路径：${localPath}`,
+                "请先用文件工具读取这张图片，再根据图片内容反推一段可直接用于 AI 生图的提示词。",
+                "要求：只输出提示词正文，不要解释。",
+                "如果当前模型或文件工具无法读取图片，请调用 canvas_write_text 把具体原因写入该节点，不要编造提示词。",
+            ].join("\n");
+            window.dispatchEvent(new CustomEvent("canvas:agent-request", { detail: { text: instruction, nodeId: textNode.id } }));
+            // Agent 没写回时兜底（正常读图反推远快于 3 分钟）
+            window.setTimeout(() => {
+                const current = nodesRef.current.find((item) => item.id === textNode.id);
+                if (current?.metadata?.status === NODE_STATUS_LOADING) {
+                    setNodes((prev) => prev.map((item) => (item.id === textNode.id ? { ...item, metadata: { ...item.metadata, status: NODE_STATUS_ERROR, errorDetails: t("canvas.projectPage.reverseAgentTimeout") } } : item)));
+                }
+            }, 3 * 60 * 1000);
         },
-        [effectiveConfig, finishGenerationRequest, message, startGenerationRequest, t],
+        [message, projectId, t],
     );
 
     const cropImageNode = useCallback(async (node: CanvasNodeData, crop: CanvasImageCropRect) => {
