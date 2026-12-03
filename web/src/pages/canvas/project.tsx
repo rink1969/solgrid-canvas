@@ -3303,8 +3303,11 @@ function InfiniteCanvasPage() {
                     ]);
                     if (!reuseImageNode) {
                         // 新节点不再连旧节点：图片节点连到真正参与请求的上游参考图，保证 UI 与请求一致
-                        const referenceIds = [...new Set(generationContext.referenceImages.map((image) => image.id).filter(Boolean))];
-                        const fromIds = isImageNode ? referenceIds : [nodeId];
+                        // 图片节点：继承全部上游资源连线（图片/视频/音频/文本；组展开到成员）
+                        const upstreamIds = isImageNode
+                            ? [...new Set(buildNodeGenerationInputs(nodeId, nodesRef.current, connectionsRef.current).flatMap((input) => (input.type === "group" ? input.children.map((child) => child.nodeId) : [input.nodeId])))]
+                            : [nodeId];
+                        const fromIds = upstreamIds;
                         if (fromIds.length) setConnections((prev) => [...prev, ...fromIds.map((fromId) => ({ id: nanoid(), fromNodeId: fromId, toNodeId: rootId }))]);
                     }
                     setSelectedNodeIds(new Set([nodeId]));
