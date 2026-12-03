@@ -48,7 +48,6 @@ import { CanvasNodePromptPanel, type CanvasNodeGenerationMode } from "@/componen
 import { CanvasHistoryDialog } from "@/components/canvas/canvas-history-dialog";
 import { CanvasSearch } from "@/components/canvas/canvas-search";
 import { CanvasLayoutCheckDialog } from "@/components/canvas/canvas-layout-check-dialog";
-import { CanvasGroupSettingsDialog } from "@/components/canvas/canvas-group-settings-dialog";
 import { CanvasWhiteboardDialog } from "@/components/canvas/canvas-whiteboard-dialog";
 import { CanvasErrorBoundary } from "@/components/canvas/canvas-error-boundary";
 import { CanvasToolbar } from "@/components/canvas/canvas-toolbar";
@@ -210,13 +209,22 @@ function layoutGroupChildren(nodes: CanvasNodeData[], groupId: string): CanvasNo
     if (!members.length) return nodes;
     const layout = group.metadata?.groupLayout || "free";
     if (layout === "free") return nodes;
-    const columns = layout === "horizontal" ? members.length : layout === "vertical" ? 1 : Math.max(1, Math.ceil(Math.sqrt(members.length)));
+    // 固定布局按当前空间位置排序：拖动成员越过邻居后即可换位
+    const orderedMembers = members
+        .map((node, index) => ({ node, index }))
+        .sort((a, b) => {
+            if (layout === "horizontal") return a.node.position.x - b.node.position.x || a.node.position.y - b.node.position.y || a.index - b.index;
+            if (layout === "vertical") return a.node.position.y - b.node.position.y || a.node.position.x - b.node.position.x || a.index - b.index;
+            return a.node.position.y - b.node.position.y || a.node.position.x - b.node.position.x || a.index - b.index;
+        })
+        .map((item) => item.node);
+    const columns = layout === "horizontal" ? orderedMembers.length : layout === "vertical" ? 1 : Math.max(1, Math.ceil(Math.sqrt(orderedMembers.length)));
     const cellWidth = Math.max(...members.map((node) => node.width));
     const cellHeight = Math.max(...members.map((node) => node.height));
     const startX = group.position.x + GROUP_LAYOUT_PADDING;
     const startY = group.position.y + GROUP_LAYOUT_TOP;
     const positions = new Map<string, { x: number; y: number }>();
-    members.forEach((node, index) => {
+    orderedMembers.forEach((node, index) => {
         const column = index % columns;
         const row = Math.floor(index / columns);
         positions.set(node.id, {
@@ -425,7 +433,6 @@ function InfiniteCanvasPage() {
     const toggleBrowseMode = useCallback(() => setBrowseMode((current) => !current), []);
     const [historyOpen, setHistoryOpen] = useState(false);
     const [layoutCheckOpen, setLayoutCheckOpen] = useState(false);
-    const [groupSettingsNodeId, setGroupSettingsNodeId] = useState<string | null>(null);
     const [whiteboardNodeId, setWhiteboardNodeId] = useState<string | null>(null);
     const [whiteboardAspectOpen, setWhiteboardAspectOpen] = useState(false);
     const [searchOpen, setSearchOpen] = useState(false);
@@ -1087,7 +1094,6 @@ function InfiniteCanvasPage() {
     const singleSelectedNodeId = selectedNodeIds.size === 1 ? Array.from(selectedNodeIds)[0] : null;
     const rawToolbarNode = (toolbarNodeId ? nodeById.get(toolbarNodeId) || null : null) || (singleSelectedNodeId ? nodeById.get(singleSelectedNodeId) || null : null);
     const toolbarNode = rawToolbarNode && rawToolbarNode.id === titleHoverNodeId ? null : rawToolbarNode;
-    const groupSettingsNode = groupSettingsNodeId ? nodeById.get(groupSettingsNodeId) || null : null;
     const whiteboardNode = whiteboardNodeId ? nodeById.get(whiteboardNodeId) || null : null;
     const whiteboardBaseNode = whiteboardNode?.metadata?.baseNodeId ? nodeById.get(whiteboardNode.metadata.baseNodeId) || null : null;
     const whiteboardHasPreview = Boolean(whiteboardNode?.metadata?.content);
@@ -4483,23 +4489,6 @@ function InfiniteCanvasPage() {
                     onClose={() => setWhiteboardNodeId(null)}
                     onSave={saveWhiteboard}
                 />
-                <CanvasGroupSettingsDialog
-                    group={groupSettingsNode}
-                    open={Boolean(groupSettingsNode)}
-                    onClose={() => setGroupSettingsNodeId(null)}
-                    onLayoutChange={(layout) => {
-                        if (groupSettingsNode) changeGroupLayout(groupSettingsNode.id, layout);
-                    }}
-                    onColorChange={(color) => {
-                        if (groupSettingsNode) changeGroupColor(groupSettingsNode.id, color);
-                    }}
-                    onToggleCollapse={() => {
-                        if (groupSettingsNode) toggleGroupCollapsed(groupSettingsNode.id);
-                    }}
-                    onToggleLock={() => {
-                        if (groupSettingsNode) toggleNodeLock(groupSettingsNode.id);
-                    }}
-                />
                 <CanvasLayoutCheckDialog
                     projectId={projectId}
                     open={layoutCheckOpen}
@@ -4695,7 +4684,10 @@ function InfiniteCanvasPage() {
                     onToggleFreeResize={(node) => toggleNodeFreeResize(node.id)}
                     onDelete={(node) => deleteNodes(new Set([node.id]))}
                     onUngroup={(node) => ungroupSelection(new Set([node.id]))}
-                    onOpenGroupSettings={(node) => setGroupSettingsNodeId(node.id)}
+                    onGroupLayoutChange={(node, layout) => changeGroupLayout(node.id, layout)}
+                    onGroupColorChange={(node, color) => changeGroupColor(node.id, color)}
+                    onToggleGroupCollapsed={(node) => toggleGroupCollapsed(node.id)}
+                    onToggleGroupLock={(node) => toggleNodeLock(node.id)}
                 />
 
                 {hasMultipleSelectedNodes && !selectionBox ? (
@@ -4709,7 +4701,6 @@ function InfiniteCanvasPage() {
                         onUngroup={ungroupSelection}
                         onAlign={alignSelected}
                         onDistribute={distributeSelected}
-                        onOpenGroupSettings={(() => { const ownGroup = selectedNodes.find((node) => node.type === CanvasNodeType.Group); const memberGroupId = selectedNodes.map((node) => node.metadata?.groupId).find((groupId): groupId is string => Boolean(groupId)); const group = ownGroup || (memberGroupId ? nodeById.get(memberGroupId) : undefined); return group ? () => setGroupSettingsNodeId(group.id) : undefined; })()}
                     />
                 ) : null}
 

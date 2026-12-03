@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { App, Modal, Segmented, Tooltip } from "antd";
-import { Copy, Download, Ellipsis, FolderPlus, Image as ImageIcon, Info, Maximize2, MessageSquare, Minus, Music2, PenTool, Plus, RefreshCw, Scissors, Settings2, Trash2, Ungroup, Upload, Video } from "lucide-react";
+import { App, Dropdown, Modal, Segmented, Tooltip } from "antd";
+import { ChevronDown, ChevronUp, Columns3, Copy, Download, Ellipsis, FolderPlus, Grid2x2, Image as ImageIcon, Info, Lock, LockOpen, Maximize2, MessageSquare, Minus, Move, Music2, Palette, PenTool, Plus, RefreshCw, Rows3, Scissors, Settings2, Trash2, Ungroup, Upload, Video } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { canvasThemes } from "@/lib/canvas-theme";
@@ -40,7 +40,10 @@ type CanvasNodeHoverToolbarProps = {
     onToggleFreeResize: (node: CanvasNodeData) => void;
     onDelete: (node: CanvasNodeData) => void;
     onUngroup?: (node: CanvasNodeData) => void;
-    onOpenGroupSettings?: (node: CanvasNodeData) => void;
+    onGroupLayoutChange?: (node: CanvasNodeData, layout: "free" | "grid" | "horizontal" | "vertical") => void;
+    onGroupColorChange?: (node: CanvasNodeData, color: string | undefined) => void;
+    onToggleGroupCollapsed?: (node: CanvasNodeData) => void;
+    onToggleGroupLock?: (node: CanvasNodeData) => void;
     onSendToWhiteboard?: (node: CanvasNodeData) => void;
     onOpenWhiteboard?: (node: CanvasNodeData) => void;
     extraTools?: CanvasNodeToolbarItem[];
@@ -84,7 +87,10 @@ export function CanvasNodeHoverToolbar({
     onToggleFreeResize,
     onDelete,
     onUngroup,
-    onOpenGroupSettings,
+    onGroupLayoutChange,
+    onGroupColorChange,
+    onToggleGroupCollapsed,
+    onToggleGroupLock,
     onSendToWhiteboard,
     onOpenWhiteboard,
     extraTools = [],
@@ -95,6 +101,7 @@ export function CanvasNodeHoverToolbar({
     const [draftImageToolIds, setDraftImageToolIds] = useState<ImageQuickToolId[]>(defaultImageQuickToolIds);
     const [draftShowImageToolLabels, setDraftShowImageToolLabels] = useState(false);
     const [imageToolSettingsOpen, setImageToolSettingsOpen] = useState(false);
+    const [groupMenuOpen, setGroupMenuOpen] = useState(false);
     const { message } = App.useApp();
     const { t } = useTranslation();
     const copyText = useCopyText();
@@ -153,7 +160,6 @@ export function CanvasNodeHoverToolbar({
         { id: "info", title: t("canvas.nodeToolbar.infoTitle"), label: t("canvas.nodeToolbar.info"), icon: <Info className="size-4" />, onClick: () => onInfo(node) },
         ...(node.type === CanvasNodeType.Whiteboard && onOpenWhiteboard ? [{ id: "editWhiteboard", title: t("canvas.node.editWhiteboard"), label: t("canvas.node.editWhiteboard"), icon: <PenTool className="size-4" />, onClick: () => onOpenWhiteboard(node) }] : []),
         ...(node.type === CanvasNodeType.Image && node.metadata?.content && onSendToWhiteboard ? [{ id: "sendWhiteboard", title: t("canvas.node.sendToWhiteboard"), label: t("canvas.node.sendToWhiteboard"), icon: <PenTool className="size-4" />, onClick: () => onSendToWhiteboard(node) }] : []),
-        ...(node.type === CanvasNodeType.Group && onOpenGroupSettings ? [{ id: "groupSettings", title: t("canvas.node.groupSettings"), label: t("canvas.node.groupSettings"), icon: <Settings2 className="size-4" />, onClick: () => onOpenGroupSettings(node) }] : []),
         ...(node.type === CanvasNodeType.Group && onUngroup ? [{ id: "ungroup", title: t("canvas.nodeToolbar.ungroupTitle"), label: t("canvas.nodeToolbar.ungroup"), icon: <Ungroup className="size-4" />, onClick: () => onUngroup(node) }] : []),
         // 组的「解散组」已经会移除组框；不再重复显示删除，避免两个入口行为相同
         ...(node.type === CanvasNodeType.Group ? [] : [{ id: "delete", title: t("canvas.nodeToolbar.removeTitle"), label: t("common.delete"), icon: <Trash2 className="size-4" />, onClick: () => onDelete(node), danger: true }]),
@@ -210,11 +216,90 @@ export function CanvasNodeHoverToolbar({
                 style={{ left, top }}
                 onMouseEnter={() => onKeep(node.id)}
                 onMouseLeave={() => {
-                    if (!imageToolSettingsOpen) onLeave();
+                    if (!imageToolSettingsOpen && !groupMenuOpen) onLeave();
                 }}
                 onMouseDown={(event) => event.stopPropagation()}
                 onPointerDown={(event) => event.stopPropagation()}
             >
+                {node.type === CanvasNodeType.Group ? (
+                    <>
+                        {onGroupLayoutChange ? (
+                            <Dropdown
+                                trigger={["click"]}
+                                onOpenChange={setGroupMenuOpen}
+                                menu={{
+                                    items: [
+                                        { key: "free", label: t("canvas.node.layoutFree"), icon: <Move className="size-3.5" /> },
+                                        { key: "grid", label: t("canvas.node.layoutGrid"), icon: <Grid2x2 className="size-3.5" /> },
+                                        { key: "horizontal", label: t("canvas.node.layoutHorizontal"), icon: <Rows3 className="size-3.5" /> },
+                                        { key: "vertical", label: t("canvas.node.layoutVertical"), icon: <Columns3 className="size-3.5" /> },
+                                    ],
+                                    selectable: true,
+                                    selectedKeys: [node.metadata?.groupLayout || "free"],
+                                    onClick: ({ key }) => onGroupLayoutChange(node, key as "free" | "grid" | "horizontal" | "vertical"),
+                                }}
+                            >
+                                <Tooltip title={t("canvas.node.groupLayout")}>
+                                    <button type="button" className="flex h-12 items-center px-1.5" disabled={node.metadata?.collapsed || node.metadata?.locked} aria-label={t("canvas.node.groupLayout")}>
+                                        <span className="flex h-9 items-center gap-1.5 rounded-lg px-2 hover:bg-[#f0f0f1]">
+                                            {node.metadata?.groupLayout === "grid" ? <Grid2x2 className="size-4" /> : node.metadata?.groupLayout === "horizontal" ? <Rows3 className="size-4" /> : node.metadata?.groupLayout === "vertical" ? <Columns3 className="size-4" /> : <Move className="size-4" />}
+                                        </span>
+                                    </button>
+                                </Tooltip>
+                            </Dropdown>
+                        ) : null}
+                        {onGroupColorChange ? (
+                            <Dropdown
+                                trigger={["click"]}
+                                onOpenChange={setGroupMenuOpen}
+                                menu={{
+                                    items: [undefined, "#64748b", "#f59e0b", "#ef4444", "#10b981", "#3b82f6", "#a855f7"].map((color) => ({
+                                        key: color || "none",
+                                        label: (
+                                            <span className="flex items-center gap-2">
+                                                <span className="inline-block size-3 rounded-full border" style={{ background: color || "transparent", borderColor: color || "#94a3b8" }} />
+                                                {color || t("canvas.node.groupColorNone")}
+                                            </span>
+                                        ),
+                                    })),
+                                    selectable: true,
+                                    selectedKeys: [node.metadata?.groupColor || "none"],
+                                    onClick: ({ key }) => onGroupColorChange(node, key === "none" ? undefined : key),
+                                }}
+                            >
+                                <Tooltip title={t("canvas.node.groupColor")}>
+                                    <button type="button" className="flex h-12 items-center px-1.5" disabled={node.metadata?.locked} aria-label={t("canvas.node.groupColor")}>
+                                        <span className="flex h-9 items-center gap-1 rounded-lg px-2 hover:bg-[#f0f0f1]">
+                                            <Palette className="size-4" />
+                                            <span className="inline-block size-2.5 rounded-full border" style={{ background: node.metadata?.groupColor || "transparent", borderColor: node.metadata?.groupColor || "#94a3b8" }} />
+                                        </span>
+                                    </button>
+                                </Tooltip>
+                            </Dropdown>
+                        ) : null}
+                        {onToggleGroupCollapsed ? (
+                            <ToolbarAction
+                                id="groupCollapse"
+                                title={node.metadata?.collapsed ? t("canvas.node.expandGroup") : t("canvas.node.collapseGroup")}
+                                label={node.metadata?.collapsed ? t("canvas.node.expandGroup") : t("canvas.node.collapseGroup")}
+                                icon={node.metadata?.collapsed ? <ChevronDown className="size-4" /> : <ChevronUp className="size-4" />}
+                                showLabel={false}
+                                onClick={() => onToggleGroupCollapsed(node)}
+                            />
+                        ) : null}
+                        {onToggleGroupLock ? (
+                            <ToolbarAction
+                                id="groupLock"
+                                title={node.metadata?.locked ? t("canvas.node.unlockGroup") : t("canvas.node.lockGroup")}
+                                label={node.metadata?.locked ? t("canvas.node.unlockGroup") : t("canvas.node.lockGroup")}
+                                icon={node.metadata?.locked ? <LockOpen className="size-4" /> : <Lock className="size-4" />}
+                                showLabel={false}
+                                onClick={() => onToggleGroupLock(node)}
+                            />
+                        ) : null}
+                        <span className="mx-1 h-6 w-px bg-[#e5e7eb]" />
+                    </>
+                ) : null}
                 {visibleToolbarTools.map((tool) => (
                     <ToolbarAction key={tool.id} {...tool} showLabel={isImage ? showImageToolLabels : true} />
                 ))}
