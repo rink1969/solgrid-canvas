@@ -2,6 +2,8 @@
 
 ## Unreleased
 
++ [修复] 浏览模式按钮不可点、与「居中聚焦」拥挤：眼睛按钮被误嵌套在 focus 按钮内部，继承 `disabled={!selectedCount}`；已移出并与选择/移动按钮组成视图模式组，加分隔线。
+
 + [修复] 新节点生成后老图片节点回退显示原提示词：把编辑草稿（composerContent）转交给新节点并从老节点清除，面板回退到 metadata.prompt，与老图一致。
 
 + [修复] 图片节点信息显示原图像素尺寸（`naturalWidth × naturalHeight`），没有原图元数据时才回退显示画布尺寸。

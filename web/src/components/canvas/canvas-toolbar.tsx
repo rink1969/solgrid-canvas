@@ -123,6 +123,10 @@ export function CanvasToolbar({
                 <ToolbarButton id={`tool-${canvasTool}`} label={t(`canvas.toolbar.${canvasTool}`)} active hovered={hovered} activeStyle={activeStyle} hoverStyle={hoverStyle} wrapRef={wrapRef} onTipX={setTipX} onHover={setHovered} onClick={() => onCanvasToolChange(canvasTool === "select" ? "pan" : "select")}>
                     {canvasTool === "select" ? <MousePointer2 className="size-4.5" /> : <Hand className="size-4.5" />}
                 </ToolbarButton>
+                <ToolbarButton id="tool-browse" label={t(readOnly ? "canvas.browse.exit" : "canvas.browse.enter")} active={readOnly} activeStyle={activeStyle} hovered={hovered} hoverStyle={hoverStyle} wrapRef={wrapRef} onTipX={setTipX} onHover={setHovered} onClick={onToggleReadOnly}>
+                    <Eye className="size-4.5" />
+                </ToolbarButton>
+                <Divider theme={theme} />
                 <ToolbarButton id="tool-undo" label={t("canvas.undo")} disabled={!canUndo || readOnly} hovered={hovered} hoverStyle={hoverStyle} wrapRef={wrapRef} onTipX={setTipX} onHover={setHovered} onClick={onUndo}>
                     <Undo2 className="size-4.5" />
                 </ToolbarButton>
@@ -130,9 +134,6 @@ export function CanvasToolbar({
                     <Redo2 className="size-4.5" />
                 </ToolbarButton>
                 <ToolbarButton id="tool-focus" label={t("canvas.toolbar.focus")} disabled={!selectedCount} hovered={hovered} hoverStyle={hoverStyle} wrapRef={wrapRef} onTipX={setTipX} onHover={setHovered} onClick={onFocusSelected}>
-                <ToolbarButton id="tool-browse" label={t(readOnly ? "canvas.browse.exit" : "canvas.browse.enter")} active={readOnly} activeStyle={activeStyle} hovered={hovered} hoverStyle={hoverStyle} wrapRef={wrapRef} onTipX={setTipX} onHover={setHovered} onClick={onToggleReadOnly}>
-                    <Eye className="size-4.5" />
-                </ToolbarButton>
                     <LocateFixed className="size-4.5" />
                 </ToolbarButton>
                 <Divider theme={theme} />
