@@ -2,6 +2,8 @@
 
 ## Unreleased
 
++ [修复] 生图参考图与 UI 对齐（反馈 #5）：再次生成不再把当前已生成图作为参考图；新节点模式不再连旧节点，改为连真正参与请求的上游参考图（如原图与蒙版）。
+
 + [修复] 反推提示词（反馈 #7）：点击后创建文本节点并把图片本地路径交给已连接的本地 Agent，由 Agent 用文件工具读图后 `canvas_write_text` 写回；不依赖 solgrid 文本模型，Agent 不支持读图时写入原因。
 
 + [修复] alibaba-image 参数透传（反馈 #4）：支持 `prompt_extend` / `negative_prompt` / `seed` / `enable_thinking`；局部编辑/重绘默认 `prompt_extend:false`，普通文生图仍用平台默认。
