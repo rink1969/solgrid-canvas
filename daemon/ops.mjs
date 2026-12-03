@@ -200,7 +200,9 @@ export function applyOps(store, projectId, ops) {
                     throw Object.assign(new Error("改节点标题请用顶层 patch.title，不要写 metadata.title（update_meta 改的是画布标题）"), { code: "invalid_op" });
                 }
                 const patch = normalizeGeometry(op.patch || {}, current);
-                const nextNode = { ...current, ...patch, metadata: { ...current.metadata, ...(patch.metadata || {}) } };
+                const mergedMetadata = { ...current.metadata, ...(patch.metadata || {}) };
+                for (const [key, value] of Object.entries(patch.metadata || {})) if (value === null) delete mergedMetadata[key];
+                const nextNode = { ...current, ...patch, metadata: mergedMetadata };
                 nodes.set(op.id, nextNode);
                 if (nextNode.type !== "group") touchedIds.add(op.id);
                 break;

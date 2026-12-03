@@ -88,7 +88,7 @@ function changedNodePatch(before: CanvasNodeData, after: CanvasNodeData) {
     const afterMeta = (after.metadata || {}) as Record<string, unknown>;
     const meta: Record<string, unknown> = {};
     for (const key of new Set([...Object.keys(beforeMeta), ...Object.keys(afterMeta)])) {
-        if (beforeMeta[key] !== afterMeta[key]) meta[key] = afterMeta[key];
+        if (beforeMeta[key] !== afterMeta[key]) meta[key] = afterMeta[key] === undefined ? null : afterMeta[key];
     }
     if (Object.keys(meta).length) patch.metadata = meta;
     return patch;

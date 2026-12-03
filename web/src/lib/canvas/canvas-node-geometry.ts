@@ -78,7 +78,8 @@ export function canGroupSelectedNodes(selectedIds: Set<string>, nodes: CanvasNod
 }
 
 export function canUngroupSelectedNodes(selectedIds: Set<string>, nodes: CanvasNodeData[]) {
-    return nodes.some((node) => selectedIds.has(node.id) && (node.type === CanvasNodeType.Group || Boolean(node.metadata?.groupId)));
+    const existingGroupIds = new Set(nodes.filter((node) => node.type === CanvasNodeType.Group).map((node) => node.id));
+    return nodes.some((node) => selectedIds.has(node.id) && (node.type === CanvasNodeType.Group || (node.metadata?.groupId != null && existingGroupIds.has(node.metadata.groupId))));
 }
 
 function emptyGroupIds(nodes: CanvasNodeData[], keepId?: string) {

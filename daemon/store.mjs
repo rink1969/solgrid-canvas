@@ -156,7 +156,11 @@ export function createStore(root) {
             title: meta.title,
             createdAt: meta.createdAt,
             updatedAt: meta.updatedAt,
-            nodes: (canvas.nodes || []).map(fromJsonCanvasNode),
+            nodes: (() => {
+                const nodes = (canvas.nodes || []).map(fromJsonCanvasNode);
+                const groupIds = new Set(nodes.filter((node) => node.type === "group").map((node) => node.id));
+                return nodes.map((node) => { if (!node.metadata?.groupId || groupIds.has(node.metadata.groupId)) return node; const { groupId: _groupId, ...metadata } = node.metadata; return { ...node, metadata }; });
+            })(),
             connections: (canvas.edges || []).map(fromEdge),
             chatSessions: ext.chatSessions || [],
             activeChatId: ext.activeChatId ?? null,
