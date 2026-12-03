@@ -10,7 +10,7 @@ export const FORMAT = "solgrid-canvas/1";
 export const SCHEMA_VERSION = 1;
 
 // 画布节点类型 → JSON Canvas 的四种标准类型
-const TO_JSON_CANVAS = { text: "text", image: "file", video: "file", audio: "file", group: "group", zone: "group", config: "text" };
+const TO_JSON_CANVAS = { text: "text", image: "file", video: "file", audio: "file", group: "group", config: "text" };
 const FROM_JSON_CANVAS = { text: "text", file: "image", group: "group", link: "text" };
 
 function backupFile(file) {

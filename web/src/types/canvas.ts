@@ -16,7 +16,6 @@ export enum CanvasNodeType {
     Video = "video",
     Audio = "audio",
     Group = "group",
-    Zone = "zone",
 }
 
 // Node types are open strings: built-ins use CanvasNodeType and plugins use "<pluginId>:<name>".
@@ -48,6 +47,9 @@ export type CanvasNodeText = {
 export type CanvasNodeMetadata = {
     content?: string;
     composerContent?: string | null;
+    groupColor?: string;
+    groupLayout?: "grid" | "horizontal" | "vertical";
+    collapsed?: boolean;
     prompt?: string;
     status?: CanvasNodeStatus;
     errorDetails?: string;

@@ -162,7 +162,7 @@ export function validateLayout(project) {
     const covering = new Set();
     for (const group of groups) {
         for (const node of nodes) {
-            if (node.type === "group" || node.type === "zone" || node.metadata?.groupId === group.id) continue;
+            if (node.type === "group" || node.metadata?.groupId === group.id) continue;
             if (overlapArea(group, node) > 8) covering.add(node.id);
         }
     }

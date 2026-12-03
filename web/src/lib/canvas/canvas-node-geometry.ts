@@ -25,7 +25,7 @@ export function findGroupDropTarget(movedIds: Set<string>, nodes: CanvasNodeData
     // Walk backwards instead of copying and reversing; this runs on every drag frame.
     for (let index = nodes.length - 1; index >= 0; index -= 1) {
         const group = nodes[index];
-        if (group.type !== CanvasNodeType.Group || movedIds.has(group.id)) continue;
+        if (group.type !== CanvasNodeType.Group || movedIds.has(group.id) || group.metadata?.locked || group.metadata?.collapsed) continue;
         if (movingNodes.some((node) => containsCenter(group, node))) return group;
     }
     return null;
@@ -126,7 +126,7 @@ export function findContainingGroupId(node: CanvasNodeData, nodes: CanvasNodeDat
     // Called once per moved node when a drag ends, so avoid copying the node list each time.
     for (let index = nodes.length - 1; index >= 0; index -= 1) {
         const group = nodes[index];
-        if (group.type === CanvasNodeType.Group && group.id !== node.id && containsCenter(group, node)) return group.id;
+        if (group.type === CanvasNodeType.Group && group.id !== node.id && (group.id === node.metadata?.groupId || (!group.metadata?.locked && !group.metadata?.collapsed)) && containsCenter(group, node)) return group.id;
     }
     return undefined;
 }

@@ -205,9 +205,6 @@ try {
     check("add_node 的 file 类型被还原", !addFile.isError, JSON.stringify(addFile.data));
     const fileDetail = await call("canvas_get_node", { projectId: "mcpproj", nodeId: "file1" });
     check("file 节点语义类型为 video", fileDetail.data?.node?.type === "video", JSON.stringify(fileDetail.data?.node)?.slice(0, 160));
-    const zoneAdd = await call("canvas_apply_ops", { projectId: "mcpproj", ops: [{ type: "add_node", node: { id: "zone1", type: "zone", position: { x: 0, y: 0 }, width: 400, height: 240, metadata: {} } }] });
-    const zoneState = await call("canvas_get_state", { projectId: "mcpproj" });
-    check("zone 节点类型保留", !zoneAdd.isError && zoneState.data?.nodes?.some((node) => node.id === "zone1" && node.type === "zone"), JSON.stringify(zoneState.data?.nodes?.find((node) => node.id === "zone1")));
 
     const pngPath = path.join(HOME, "inbox", "frame.png");
     fs.writeFileSync(pngPath, TINY_PNG);

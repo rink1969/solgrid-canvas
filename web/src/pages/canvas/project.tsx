@@ -188,6 +188,37 @@ function computeSnap(nodes: CanvasNodeData[], movedIds: Set<string>, dx: number,
     return { dx: dx + (bestX?.delta || 0), dy: dy + (bestY?.delta || 0), guideX: bestX?.guide ?? null, guideY: bestY?.guide ?? null };
 }
 
+const GROUP_LAYOUT_PADDING = 24;
+const GROUP_LAYOUT_TOP = 52;
+const GROUP_LAYOUT_GAP = 24;
+
+// 按 groupLayout 排列成员：grid 默认、horizontal 单行、vertical 单列；排完重新包住组框
+function layoutGroupChildren(nodes: CanvasNodeData[], groupId: string): CanvasNodeData[] {
+    const group = nodes.find((node) => node.id === groupId && node.type === CanvasNodeType.Group);
+    if (!group || group.metadata?.collapsed) return nodes;
+    const members = nodes.filter((node) => node.type !== CanvasNodeType.Group && node.metadata?.groupId === groupId);
+    if (!members.length) return nodes;
+    const layout = group.metadata?.groupLayout || "grid";
+    const columns = layout === "horizontal" ? members.length : layout === "vertical" ? 1 : Math.max(1, Math.ceil(Math.sqrt(members.length)));
+    const cellWidth = Math.max(...members.map((node) => node.width));
+    const cellHeight = Math.max(...members.map((node) => node.height));
+    const startX = group.position.x + GROUP_LAYOUT_PADDING;
+    const startY = group.position.y + GROUP_LAYOUT_TOP;
+    const positions = new Map<string, { x: number; y: number }>();
+    members.forEach((node, index) => {
+        const column = index % columns;
+        const row = Math.floor(index / columns);
+        positions.set(node.id, {
+            x: Math.round(startX + column * (cellWidth + GROUP_LAYOUT_GAP)),
+            y: Math.round(startY + row * (cellHeight + GROUP_LAYOUT_GAP)),
+        });
+    });
+    const arranged = nodes.map((node) => (positions.has(node.id) ? { ...node, position: positions.get(node.id) as { x: number; y: number } } : node));
+    const arrangedMembers = arranged.filter((node) => positions.has(node.id));
+    const wrap = getGroupWrapRect(arrangedMembers);
+    return arranged.map((node) => (node.id === groupId ? { ...node, position: { x: wrap.x, y: wrap.y }, width: wrap.width, height: wrap.height } : node));
+}
+
 function refitGroupsLocal(nodes: CanvasNodeData[], groupIds: Iterable<string>): CanvasNodeData[] {
     const ids = groupIds instanceof Set ? groupIds : new Set(groupIds);
     if (!ids.size) return nodes;
@@ -999,9 +1030,22 @@ function InfiniteCanvasPage() {
         // `nodes` keeps the container rect re-read on node changes, matching the previous behaviour when the container resizes without a size update.
     }, [nodes, size.height, size.width, viewport.k, viewport.x, viewport.y]);
 
+    const collapsedGroupIds = useMemo(() => new Set(nodes.filter((node) => node.type === CanvasNodeType.Group && node.metadata?.collapsed).map((node) => node.id)), [nodes]);
+    const hiddenMemberIds = useMemo(
+        () => new Set(nodes.filter((node) => node.metadata?.groupId && collapsedGroupIds.has(node.metadata.groupId)).map((node) => node.id)),
+        [collapsedGroupIds, nodes],
+    );
     const visibleNodes = useMemo(
-        () => nodes.filter((node) => node.position.x + node.width > viewBounds.left && node.position.x < viewBounds.right && node.position.y + node.height > viewBounds.top && node.position.y < viewBounds.bottom),
-        [nodes, viewBounds],
+        () =>
+            nodes.filter(
+                (node) =>
+                    !hiddenMemberIds.has(node.id) &&
+                    node.position.x + node.width > viewBounds.left &&
+                    node.position.x < viewBounds.right &&
+                    node.position.y + node.height > viewBounds.top &&
+                    node.position.y < viewBounds.bottom,
+            ),
+        [hiddenMemberIds, nodes, viewBounds],
     );
 
     const nodeById = useMemo(() => new Map(nodes.map((node) => [node.id, node])), [nodes]);
@@ -1012,7 +1056,7 @@ function InfiniteCanvasPage() {
             connections.flatMap((connection) => {
                 const from = nodeById.get(connection.fromNodeId);
                 const to = nodeById.get(connection.toNodeId);
-                if (!from || !to) return [];
+                if (!from || !to || hiddenMemberIds.has(from.id) || hiddenMemberIds.has(to.id)) return [];
                 const startX = from.position.x + from.width;
                 const startY = from.position.y + from.height / 2;
                 const endX = to.position.x;
@@ -1022,7 +1066,7 @@ function InfiniteCanvasPage() {
                     Math.max(startX + curvature, endX) > viewBounds.left && Math.min(startX, endX - curvature) < viewBounds.right && Math.max(startY, endY) > viewBounds.top && Math.min(startY, endY) < viewBounds.bottom;
                 return inView ? [{ connection, from, to }] : [];
             }),
-        [connections, nodeById, viewBounds],
+        [connections, hiddenMemberIds, nodeById, viewBounds],
     );
     // The toolbar follows a single selected node selected by click, creation, marquee, or keyboard.
     // It stays hidden for multi-selection and while isNodeDragging is true.
@@ -1166,8 +1210,9 @@ function InfiniteCanvasPage() {
                 return;
             }
             if (!ids.size) return;
-            // 锁定几何的节点不允许删除；给出可见原因，而不是静默忽略
-            const lockedIds = new Set(nodesRef.current.filter((node) => ids.has(node.id) && node.metadata?.locked).map((node) => node.id));
+            // 锁定几何的节点、锁定组的成员不允许删除；给出可见原因
+            const lockedGroupIds = new Set(nodesRef.current.filter((node) => node.type === CanvasNodeType.Group && node.metadata?.locked).map((node) => node.id));
+            const lockedIds = new Set(nodesRef.current.filter((node) => ids.has(node.id) && (node.metadata?.locked || (node.metadata?.groupId && lockedGroupIds.has(node.metadata.groupId)))).map((node) => node.id));
             const removeIds = new Set([...ids].filter((id) => !lockedIds.has(id)));
             if (lockedIds.size) message.warning(t("canvas.node.lockedDeleteHint", { count: lockedIds.size }));
             if (!removeIds.size) return;
@@ -1224,13 +1269,19 @@ function InfiniteCanvasPage() {
 
     const groupSelection = useCallback(() => {
         const selectedIds = selectedNodeIdsRef.current;
+        const lockedGroupIds = new Set(nodesRef.current.filter((node) => node.type === CanvasNodeType.Group && node.metadata?.locked).map((node) => node.id));
+        const blocked = nodesRef.current.some((node) => selectedIds.has(node.id) && (node.metadata?.locked || (node.metadata?.groupId && lockedGroupIds.has(node.metadata.groupId))));
+        if (blocked) {
+            message.warning(t("canvas.node.groupLockedHint"));
+            return;
+        }
         const members = collectGroupMemberNodes(selectedIds, nodesRef.current);
         if (members.length < 2) return;
         const rect = getGroupWrapRect(members);
-        const created = createCanvasNode(CanvasNodeType.Group, { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 });
-        const result = applyGroupSelection(selectedIds, nodesRef.current, connectionsRef.current, { ...created, position: { x: rect.x, y: rect.y }, width: rect.width, height: rect.height });
+        const created = createCanvasNode(CanvasNodeType.Group, { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }, { groupLayout: "grid" });
+        const result = applyGroupSelection(selectedIds, nodesRef.current, connectionsRef.current, { ...created, position: { x: rect.x, y: rect.y }, width: rect.width, height: rect.height, metadata: { ...created.metadata, groupLayout: "grid" } });
         if (!result) return;
-        setNodes(result.nodes);
+        setNodes(layoutGroupChildren(result.nodes, result.selectedIds[0]));
         setConnections(result.connections);
         setSelectedNodeIds(new Set(result.selectedIds));
         setSelectedConnectionId(null);
@@ -1239,8 +1290,44 @@ function InfiniteCanvasPage() {
         setContextMenu(null);
     }, []);
 
+    const toggleGroupCollapsed = useCallback((groupId: string) => {
+        setNodes((prev) => {
+            const group = prev.find((node) => node.id === groupId && node.type === CanvasNodeType.Group);
+            if (!group || group.metadata?.locked) return prev;
+            if (!group.metadata?.collapsed) {
+                return prev.map((node) => (node.id === groupId ? { ...node, width: 280, height: 72, metadata: { ...node.metadata, collapsed: true } } : node));
+            }
+            const members = prev.filter((node) => node.type !== CanvasNodeType.Group && node.metadata?.groupId === groupId);
+            if (!members.length) return prev.map((node) => (node.id === groupId ? { ...node, width: 760, height: 480, metadata: { ...node.metadata, collapsed: false } } : node));
+            const rect = getGroupWrapRect(members);
+            return prev.map((node) => (node.id === groupId ? { ...node, position: { x: rect.x, y: rect.y }, width: rect.width, height: rect.height, metadata: { ...node.metadata, collapsed: false } } : node));
+        });
+        setSelectedNodeIds(new Set([groupId]));
+        setContextMenu(null);
+    }, []);
+
+    const changeGroupLayout = useCallback((groupId: string, layout: "grid" | "horizontal" | "vertical") => {
+        setNodes((prev) => {
+            const next = prev.map((node) => (node.id === groupId ? { ...node, metadata: { ...node.metadata, groupLayout: layout } } : node));
+            return layoutGroupChildren(next, groupId);
+        });
+        setContextMenu(null);
+    }, []);
+
+    const changeGroupColor = useCallback((groupId: string, groupColor: string | undefined) => {
+        setNodes((prev) => prev.map((node) => (node.id === groupId ? { ...node, metadata: { ...node.metadata, groupColor } } : node)));
+        setContextMenu(null);
+    }, []);
+
     const ungroupSelection = useCallback((ids?: Set<string>) => {
-        const result = applyUngroupSelection(ids || selectedNodeIdsRef.current, nodesRef.current, connectionsRef.current);
+        const targetIds = ids || selectedNodeIdsRef.current;
+        const lockedGroupIds = new Set(nodesRef.current.filter((node) => node.type === CanvasNodeType.Group && node.metadata?.locked).map((node) => node.id));
+        const blocked = nodesRef.current.some((node) => targetIds.has(node.id) && (node.metadata?.locked || (node.metadata?.groupId && lockedGroupIds.has(node.metadata.groupId))));
+        if (blocked) {
+            message.warning(t("canvas.node.groupLockedHint"));
+            return;
+        }
+        const result = applyUngroupSelection(targetIds, nodesRef.current, connectionsRef.current);
         if (!result) return;
         setNodes(result.nodes);
         setConnections(result.connections);
@@ -1688,6 +1775,23 @@ function InfiniteCanvasPage() {
                 });
             }
         });
+        // 组锁定：组本身和组内成员都不能拖动
+        const lockedGroupIds = new Set(currentNodes.filter((node) => node.type === CanvasNodeType.Group && node.metadata?.locked).map((node) => node.id));
+        let groupLockedHit = false;
+        for (const id of [...dragIds]) {
+            const node = currentNodes.find((item) => item.id === id);
+            if (node?.type === CanvasNodeType.Group && node.metadata?.locked) {
+                currentNodes.forEach((child) => {
+                    if (child.metadata?.groupId === id) dragIds.delete(child.id);
+                });
+                dragIds.delete(id);
+                groupLockedHit = true;
+            } else if (node?.metadata?.groupId && lockedGroupIds.has(node.metadata.groupId)) {
+                dragIds.delete(id);
+                groupLockedHit = true;
+            }
+        }
+        if (groupLockedHit) message.warning(t("canvas.node.groupLockedHint"));
         // 几何锁定只拦 UI：锁定的节点（含组内被锁成员）不加入拖动集合，但仍可选中/查看
         const lockedDragIds = new Set(currentNodes.filter((node) => dragIds.has(node.id) && node.metadata?.locked).map((node) => node.id));
         if (lockedDragIds.size) {
@@ -1740,8 +1844,10 @@ function InfiniteCanvasPage() {
                 });
                 const targetGroup = findGroupDropTarget(movedIds, moved);
                 if (targetGroup) {
-                    const snapped = snapNodesIntoGroup(movedIds, moved, targetGroup);
-                    return refitGroupsLocal(snapped, collectGroupIds(snapped, movedIds));
+                    const withMembership = moved.map((node) =>
+                        movedIds.has(node.id) && node.type !== CanvasNodeType.Group ? { ...node, metadata: { ...node.metadata, groupId: targetGroup.id } } : node,
+                    );
+                    return layoutGroupChildren(withMembership, targetGroup.id);
                 }
                 const dropped = moved.map((node) => {
                     if (!movedIds.has(node.id) || node.type === CanvasNodeType.Group) return node;
@@ -4341,7 +4447,6 @@ function InfiniteCanvasPage() {
                     onAddText={() => createNode(CanvasNodeType.Text)}
                     onAddConfig={() => createNode(CanvasNodeType.Config)}
                     onAddGroup={() => createNode(CanvasNodeType.Group)}
-                    onAddZone={() => createNode(CanvasNodeType.Zone)}
                     onAddExtensionNode={(type) => createNode(type)}
                     onUndo={undoCanvas}
                     onRedo={redoCanvas}
@@ -4372,6 +4477,25 @@ function InfiniteCanvasPage() {
                         canGroup={contextMenu.type === "node" && canGroupSelection}
                         canUngroup={contextMenu.type === "node" && canUngroupSelection}
                         locked={contextMenu.type === "node" ? Boolean(contextMenuNode?.metadata?.locked) : false}
+                        isGroupNode={contextMenuNode?.type === CanvasNodeType.Group}
+                        groupLayout={contextMenuNode?.metadata?.groupLayout || "grid"}
+                        groupColor={contextMenuNode?.metadata?.groupColor}
+                        groupCollapsed={Boolean(contextMenuNode?.metadata?.collapsed)}
+                        onGroupLayoutChange={
+                            contextMenu.type === "node" && contextMenuNode?.type === CanvasNodeType.Group
+                                ? (layout) => changeGroupLayout(contextMenu.nodeId, layout)
+                                : undefined
+                        }
+                        onGroupColorChange={
+                            contextMenu.type === "node" && contextMenuNode?.type === CanvasNodeType.Group
+                                ? (color) => changeGroupColor(contextMenu.nodeId, color)
+                                : undefined
+                        }
+                        onToggleGroupCollapsed={
+                            contextMenu.type === "node" && contextMenuNode?.type === CanvasNodeType.Group
+                                ? () => toggleGroupCollapsed(contextMenu.nodeId)
+                                : undefined
+                        }
                         onToggleLock={
                             contextMenu.type === "node"
                                 ? () => {
