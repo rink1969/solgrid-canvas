@@ -47,6 +47,7 @@ import { CanvasNodePromptPanel, type CanvasNodeGenerationMode } from "@/componen
 import { CanvasHistoryDialog } from "@/components/canvas/canvas-history-dialog";
 import { CanvasSearch } from "@/components/canvas/canvas-search";
 import { CanvasLayoutCheckDialog } from "@/components/canvas/canvas-layout-check-dialog";
+import { CanvasGroupSettingsDialog } from "@/components/canvas/canvas-group-settings-dialog";
 import { CanvasErrorBoundary } from "@/components/canvas/canvas-error-boundary";
 import { CanvasToolbar } from "@/components/canvas/canvas-toolbar";
 import { AssetPickerModal, type InsertAssetPayload } from "@/components/canvas/asset-picker-modal";
@@ -414,6 +415,7 @@ function InfiniteCanvasPage() {
     const toggleBrowseMode = useCallback(() => setBrowseMode((current) => !current), []);
     const [historyOpen, setHistoryOpen] = useState(false);
     const [layoutCheckOpen, setLayoutCheckOpen] = useState(false);
+    const [groupSettingsNodeId, setGroupSettingsNodeId] = useState<string | null>(null);
     const [searchOpen, setSearchOpen] = useState(false);
     // Agent/daemon 远端改动：高亮受影响节点 5 秒，并在侧栏保留最近 20 条
     const [remoteHighlightIds, setRemoteHighlightIds] = useState<Set<string>>(new Set());
@@ -1073,6 +1075,7 @@ function InfiniteCanvasPage() {
     const singleSelectedNodeId = selectedNodeIds.size === 1 ? Array.from(selectedNodeIds)[0] : null;
     const rawToolbarNode = (toolbarNodeId ? nodeById.get(toolbarNodeId) || null : null) || (singleSelectedNodeId ? nodeById.get(singleSelectedNodeId) || null : null);
     const toolbarNode = rawToolbarNode && rawToolbarNode.id === titleHoverNodeId ? null : rawToolbarNode;
+    const groupSettingsNode = groupSettingsNodeId ? nodeById.get(groupSettingsNodeId) || null : null;
     const infoNode = infoNodeId ? nodeById.get(infoNodeId) || null : null;
     const cropNode = cropNodeId ? nodeById.get(cropNodeId) || null : null;
     const maskEditNode = maskEditNodeId ? nodeById.get(maskEditNodeId) || null : null;
@@ -1849,13 +1852,17 @@ function InfiniteCanvasPage() {
                     );
                     return layoutGroupChildren(withMembership, targetGroup.id);
                 }
+                const assignedGroupIds = new Set<string>();
                 const dropped = moved.map((node) => {
                     if (!movedIds.has(node.id) || node.type === CanvasNodeType.Group) return node;
                     const groupId = findContainingGroupId(node, moved);
                     if (node.metadata?.groupId === groupId) return node;
+                    if (groupId) assignedGroupIds.add(groupId);
                     return { ...node, metadata: { ...node.metadata, groupId } };
                 });
-                return refitGroupsLocal(dropped, collectGroupIds(dropped, movedIds));
+                let next = dropped;
+                for (const groupId of assignedGroupIds) next = layoutGroupChildren(next, groupId);
+                return refitGroupsLocal(next, collectGroupIds(next, movedIds));
             });
         }
 
@@ -4204,6 +4211,23 @@ function InfiniteCanvasPage() {
                 />
 
                 <CanvasHistoryDialog projectId={projectId} open={historyOpen} onClose={() => setHistoryOpen(false)} />
+                <CanvasGroupSettingsDialog
+                    group={groupSettingsNode}
+                    open={Boolean(groupSettingsNode)}
+                    onClose={() => setGroupSettingsNodeId(null)}
+                    onLayoutChange={(layout) => {
+                        if (groupSettingsNode) changeGroupLayout(groupSettingsNode.id, layout);
+                    }}
+                    onColorChange={(color) => {
+                        if (groupSettingsNode) changeGroupColor(groupSettingsNode.id, color);
+                    }}
+                    onToggleCollapse={() => {
+                        if (groupSettingsNode) toggleGroupCollapsed(groupSettingsNode.id);
+                    }}
+                    onToggleLock={() => {
+                        if (groupSettingsNode) toggleNodeLock(groupSettingsNode.id);
+                    }}
+                />
                 <CanvasLayoutCheckDialog
                     projectId={projectId}
                     open={layoutCheckOpen}
@@ -4396,6 +4420,7 @@ function InfiniteCanvasPage() {
                     onToggleFreeResize={(node) => toggleNodeFreeResize(node.id)}
                     onDelete={(node) => deleteNodes(new Set([node.id]))}
                     onUngroup={(node) => ungroupSelection(new Set([node.id]))}
+                    onOpenGroupSettings={(node) => setGroupSettingsNodeId(node.id)}
                 />
 
                 {hasMultipleSelectedNodes && !selectionBox ? (
@@ -4409,6 +4434,7 @@ function InfiniteCanvasPage() {
                         onUngroup={ungroupSelection}
                         onAlign={alignSelected}
                         onDistribute={distributeSelected}
+                        onOpenGroupSettings={selectedNodes.some((node) => node.type === CanvasNodeType.Group) ? () => setGroupSettingsNodeId(selectedNodes.find((node) => node.type === CanvasNodeType.Group)?.id || null) : undefined}
                     />
                 ) : null}
 

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Group, Ungroup } from "lucide-react";
+import { Group, Settings2, Ungroup } from "lucide-react";
 import { Tooltip } from "antd";
 import { useTranslation } from "react-i18next";
 
@@ -20,6 +20,7 @@ export function CanvasSelectionToolbar({
     onUngroup,
     onAlign,
     onDistribute,
+    onOpenGroupSettings,
 }: {
     nodes: CanvasNodeData[];
     viewport: ViewportTransform;
@@ -30,6 +31,7 @@ export function CanvasSelectionToolbar({
     onUngroup: () => void;
     onAlign: (mode: "left" | "hcenter" | "right" | "top" | "vcenter" | "bottom") => void;
     onDistribute: (axis: "x" | "y") => void;
+    onOpenGroupSettings?: () => void;
 }) {
     const { t } = useTranslation();
     const theme = canvasThemes[useThemeStore((state) => state.theme)];
@@ -67,6 +69,7 @@ export function CanvasSelectionToolbar({
                     onMouseDown={(event) => event.stopPropagation()}
                     onPointerDown={(event) => event.stopPropagation()}
                 >
+                    {onOpenGroupSettings ? <SelectionAction title={t("canvas.node.groupSettings")} label={t("canvas.node.groupSettings")} icon={<Settings2 className="size-4" />} onClick={onOpenGroupSettings} /> : null}
                     {canGroup ? <SelectionAction title={t("canvas.nodeToolbar.groupTitle")} label={t("canvas.nodeToolbar.group")} icon={<Group className="size-4" />} onClick={onGroup} /> : null}
                     {canUngroup ? <SelectionAction title={t("canvas.nodeToolbar.ungroupTitle")} label={t("canvas.nodeToolbar.ungroup")} icon={<Ungroup className="size-4" />} onClick={onUngroup} /> : null}
                     <span className="mx-1 h-6 w-px bg-black/10" />

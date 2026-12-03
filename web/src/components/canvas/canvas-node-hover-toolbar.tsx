@@ -40,6 +40,7 @@ type CanvasNodeHoverToolbarProps = {
     onToggleFreeResize: (node: CanvasNodeData) => void;
     onDelete: (node: CanvasNodeData) => void;
     onUngroup?: (node: CanvasNodeData) => void;
+    onOpenGroupSettings?: (node: CanvasNodeData) => void;
     extraTools?: CanvasNodeToolbarItem[];
     // 浏览/只读模式：只保留查看类入口
     readOnly?: boolean;
@@ -81,6 +82,7 @@ export function CanvasNodeHoverToolbar({
     onToggleFreeResize,
     onDelete,
     onUngroup,
+    onOpenGroupSettings,
     extraTools = [],
     readOnly = false,
 }: CanvasNodeHoverToolbarProps) {
@@ -145,8 +147,10 @@ export function CanvasNodeHoverToolbar({
 
     const baseToolbarTools: ToolbarTool[] = [
         { id: "info", title: t("canvas.nodeToolbar.infoTitle"), label: t("canvas.nodeToolbar.info"), icon: <Info className="size-4" />, onClick: () => onInfo(node) },
+        ...(node.type === CanvasNodeType.Group && onOpenGroupSettings ? [{ id: "groupSettings", title: t("canvas.node.groupSettings"), label: t("canvas.node.groupSettings"), icon: <Settings2 className="size-4" />, onClick: () => onOpenGroupSettings(node) }] : []),
         ...(node.type === CanvasNodeType.Group && onUngroup ? [{ id: "ungroup", title: t("canvas.nodeToolbar.ungroupTitle"), label: t("canvas.nodeToolbar.ungroup"), icon: <Ungroup className="size-4" />, onClick: () => onUngroup(node) }] : []),
-        { id: "delete", title: t("canvas.nodeToolbar.removeTitle"), label: t("common.delete"), icon: <Trash2 className="size-4" />, onClick: () => onDelete(node), danger: true },
+        // 组的「解散组」已经会移除组框；不再重复显示删除，避免两个入口行为相同
+        ...(node.type === CanvasNodeType.Group ? [] : [{ id: "delete", title: t("canvas.nodeToolbar.removeTitle"), label: t("common.delete"), icon: <Trash2 className="size-4" />, onClick: () => onDelete(node), danger: true }]),
     ];
     const nodeToolbarTools: ToolbarTool[] = [
         ...(canQueryVideoTask ? [{ id: "queryVideoTask", title: t("canvas.nodeToolbar.queryVideoTaskTitle"), label: t("canvas.nodeToolbar.queryVideoTask"), icon: <RefreshCw className="size-4" />, onClick: () => onRetry(node) }] : []),
