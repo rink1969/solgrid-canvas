@@ -2,6 +2,8 @@
 
 ## Unreleased
 
++ [修复] 反推提示词（反馈 #7）：点击后直接调用已配置文本模型读图，流式写入新建文本节点；不再创建无法生成的文本配置节点，失败时提示检查文本模型配置。
+
 + [修复] alibaba-image 参数透传（反馈 #4）：支持 `prompt_extend` / `negative_prompt` / `seed` / `enable_thinking`；局部编辑/重绘默认 `prompt_extend:false`，普通文生图仍用平台默认。
 
 + [修复] rev 只跟踪文档内容（反馈 #3）：viewport 保存不再推进 rev / updatedAt、不计入自动快照、不广播；`apply_ops` 返回 `changed`，409 带 `changedScope: "document"`，MCP `canvas_apply_ops` 新增 `retryOnConflict`。

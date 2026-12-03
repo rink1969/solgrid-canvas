@@ -13,7 +13,7 @@ import { daemonApi } from "@/services/api/daemon";
 import { requestAudioGeneration, storeGeneratedAudio } from "@/services/api/audio";
 import { createVideoGenerationTask, isVideoTaskFailed, storeGeneratedVideo, waitForVideoGenerationTask } from "@/services/api/video";
 import { defaultConfig, useConfigStore, useEffectiveConfig } from "@/stores/use-config-store";
-import { ensureImagePreview, uploadImage } from "@/services/image-storage";
+import { ensureImagePreview, imageToDataUrl, uploadImage } from "@/services/image-storage";
 import { setActiveProjectId } from "@/lib/canvas/active-project";
 import { uploadMediaFile, type UploadedFile } from "@/services/file-storage";
 import { nanoid } from "nanoid";
@@ -2353,7 +2353,7 @@ function InfiniteCanvasPage() {
     );
 
     const createImageReversePromptNodes = useCallback(
-        (node: CanvasNodeData) => {
+        async (node: CanvasNodeData) => {
             if (node.type !== CanvasNodeType.Image || !node.metadata?.content) {
                 message.warning(t("canvas.projectPage.emptyReverse"));
                 return;
@@ -2361,34 +2361,60 @@ function InfiniteCanvasPage() {
 
             const gap = 96;
             const textSpec = NODE_DEFAULT_SIZE[CanvasNodeType.Text];
-            const configSpec = NODE_DEFAULT_SIZE[CanvasNodeType.Config];
             const centerY = node.position.y + node.height / 2;
-            const textNode = {
-                ...createCanvasNode(CanvasNodeType.Text, { x: node.position.x + node.width + gap + textSpec.width / 2, y: centerY }, { content: t("canvas.projectPage.reversePreset"), prompt: t("canvas.projectPage.reversePreset"), status: NODE_STATUS_SUCCESS, fontSize: 14 }),
+            const preset = t("canvas.projectPage.reversePreset");
+            const textNode: CanvasNodeData = {
+                ...createCanvasNode(
+                    CanvasNodeType.Text,
+                    { x: node.position.x + node.width + gap + textSpec.width / 2, y: centerY },
+                    { content: "", prompt: preset, status: NODE_STATUS_LOADING, fontSize: 14 },
+                ),
                 title: t("canvas.projectPage.reverseTitle"),
             };
-            const configNode = {
-                ...createCanvasNode(
-                    CanvasNodeType.Config,
-                    { x: textNode.position.x + textNode.width + gap + configSpec.width / 2, y: centerY },
-                    {
-                        generationMode: "text",
-                        model: effectiveConfig.textModel || effectiveConfig.model || defaultConfig.textModel,
-                        count: 1,
-                        composerContent: t("canvas.reverseComposer", { imageId: node.id, textId: textNode.id }),
-                    },
-                ),
-                title: t("canvas.projectPage.reverseConfigTitle"),
-            };
 
-            setNodes((prev) => [...prev, textNode, configNode]);
-            setConnections((prev) => [...prev, { id: nanoid(), fromNodeId: node.id, toNodeId: configNode.id }, { id: nanoid(), fromNodeId: textNode.id, toNodeId: configNode.id }]);
-            setSelectedNodeIds(new Set([configNode.id]));
+            setNodes((prev) => [...prev, textNode]);
+            setConnections((prev) => [...prev, { id: nanoid(), fromNodeId: node.id, toNodeId: textNode.id }]);
+            setSelectedNodeIds(new Set([textNode.id]));
             setSelectedConnectionId(null);
-            setDialogNodeId(configNode.id);
+            setDialogNodeId(textNode.id);
             setContextMenu(null);
+
+            // 直接用已配置的文本模型读图反推，不再创建一个不能生成的文本配置节点
+            const controller = startGenerationRequest(textNode.id, node.id, textNode.id);
+            setRunningNodeId(textNode.id);
+            try {
+                const imageUrl = await imageToDataUrl({ url: node.metadata.content, storageKey: node.metadata.storageKey });
+                const messages = [
+                    {
+                        role: "user" as const,
+                        content: [
+                            { type: "text" as const, text: preset },
+                            { type: "image_url" as const, image_url: { url: imageUrl } },
+                        ],
+                    },
+                ];
+                const textConfig = { ...effectiveConfig, model: effectiveConfig.textModel || effectiveConfig.model };
+                const answer = await requestImageQuestion(
+                    textConfig,
+                    messages,
+                    (text) => {
+                        setNodes((prev) => prev.map((item) => (item.id === textNode.id ? { ...item, metadata: { ...item.metadata, content: text, status: NODE_STATUS_LOADING, errorDetails: undefined } } : item)));
+                    },
+                    { signal: controller.signal },
+                );
+                setNodes((prev) => prev.map((item) => (item.id === textNode.id ? { ...item, metadata: { ...item.metadata, content: answer, status: NODE_STATUS_SUCCESS, errorDetails: undefined } } : item)));
+            } catch (error) {
+                if (isGenerationCanceled(error)) return;
+                const detail = error instanceof Error ? error.message : t("canvas.projectPage.generationFailed");
+                const errorDetails = `${detail}；${t("canvas.projectPage.reverseFailedHint")}`;
+                message.error(errorDetails);
+                setNodes((prev) => prev.map((item) => (item.id === textNode.id ? { ...item, metadata: { ...item.metadata, status: NODE_STATUS_ERROR, errorDetails, content: item.metadata?.content || preset } } : item)));
+            } finally {
+                finishGenerationRequest(textNode.id, controller);
+                setRunningNodeId(null);
+            }
         },
-        [effectiveConfig.model, effectiveConfig.textModel, message, t],
+        [effectiveConfig, finishGenerationRequest, message, startGenerationRequest, t],
     );
 
     const cropImageNode = useCallback(async (node: CanvasNodeData, crop: CanvasImageCropRect) => {
