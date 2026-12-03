@@ -2949,20 +2949,21 @@ function InfiniteCanvasPage() {
                 // daemon 已经写回节点与多产物；优先用它返回的文档对齐，拉不到再走本地兜底
                 const fresh = await daemonApi.getProject(projectId).catch(() => null);
                 if (fresh) {
-                    // 图片产物回填后按真实宽高比修正节点框，避免默认 340x240 与方图不匹配
-                    const fittedNodes = mode === "image"
-                        ? fresh.nodes.map((node) => {
-                              if (node.id !== nodeId) return node;
-                              const naturalWidth = Number(node.metadata?.naturalWidth);
-                              const naturalHeight = Number(node.metadata?.naturalHeight);
-                              if (!node.metadata?.content || !naturalWidth || !naturalHeight) return node;
-                              const size = fitNodeSize(naturalWidth, naturalHeight, NODE_DEFAULT_SIZE[CanvasNodeType.Image].width, NODE_DEFAULT_SIZE[CanvasNodeType.Image].height);
-                              if (node.width === size.width && node.height === size.height) return node;
-                              const center = { x: node.position.x + node.width / 2, y: node.position.y + node.height / 2 };
-                              return { ...node, position: { x: Math.round(center.x - size.width / 2), y: Math.round(center.y - size.height / 2) }, width: size.width, height: size.height };
-                          })
-                        : fresh.nodes;
-                    setNodes((prev) => mergeGeneratedNodes(prev, fittedNodes));
+                    setNodes((prev) => {
+                        const merged = mergeGeneratedNodes(prev, fresh.nodes);
+                        if (mode !== "image") return merged;
+                        // 合并后再按产物真实宽高比修正节点框，避免被本地 loading/success 状态覆盖
+                        return merged.map((node) => {
+                            if (node.id !== nodeId) return node;
+                            const naturalWidth = Number(node.metadata?.naturalWidth);
+                            const naturalHeight = Number(node.metadata?.naturalHeight);
+                            if (!node.metadata?.content || !naturalWidth || !naturalHeight) return node;
+                            const size = fitNodeSize(naturalWidth, naturalHeight, NODE_DEFAULT_SIZE[CanvasNodeType.Image].width, NODE_DEFAULT_SIZE[CanvasNodeType.Image].height);
+                            if (node.width === size.width && node.height === size.height) return node;
+                            const center = { x: node.position.x + node.width / 2, y: node.position.y + node.height / 2 };
+                            return { ...node, position: { x: Math.round(center.x - size.width / 2), y: Math.round(center.y - size.height / 2) }, width: size.width, height: size.height };
+                        });
+                    });
                     setConnections(fresh.connections);
                 } else {
 
