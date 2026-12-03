@@ -31,6 +31,7 @@ export function AgentChatComposer({
     onModelChange,
     onReasoningEffortChange,
     left,
+    restoreKey,
 }: {
     prompt: string;
     attachments?: AgentChatAttachment[];
@@ -53,6 +54,7 @@ export function AgentChatComposer({
     onModelChange?: (model: string) => void;
     onReasoningEffortChange?: (effort: AgentReasoningEffort) => void;
     left?: ReactNode;
+    restoreKey?: number;
 }) {
     const { t } = useTranslation();
     const fileInputRef = useRef<HTMLInputElement>(null);
@@ -75,7 +77,7 @@ export function AgentChatComposer({
                         ))}
                     </div>
                 ) : null}
-                <AgentChatPromptInput value={prompt} disabled={disabled} placeholder={sending ? "Agent 正在执行，可以继续输入，本轮结束后发送" : placeholder} theme={theme} onChange={onPromptChange} onSubmit={() => { if (canSubmit) void onSubmit(); }} onAddFiles={onAddFiles} />
+                <AgentChatPromptInput value={prompt} disabled={disabled} placeholder={sending ? "Agent 正在执行，可以继续输入，本轮结束后发送" : placeholder} theme={theme} onChange={onPromptChange} onSubmit={() => { if (canSubmit) void onSubmit(); }} onAddFiles={onAddFiles} restoreKey={restoreKey} />
                 <div className="@container mt-2 flex items-center justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-1">
                         {onAddFiles ? (

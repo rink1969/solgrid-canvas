@@ -81,6 +81,11 @@ export function AcpAgentPanel({ floating = false, onToggleFloating }: { floating
     const [activeId, setActiveId] = useState("");
     const [messages, setMessages] = useState<AgentChatItem[]>([]);
     const [prompt, setPrompt] = useState("");
+    const [restoreKey, setRestoreKey] = useState(0);
+    const promptRef = useRef(prompt);
+    useEffect(() => {
+        promptRef.current = prompt;
+    }, [prompt]);
     const [sending, setSending] = useState(false);
     const [available, setAvailable] = useState<boolean | null>(null);
     const [adapter, setAdapter] = useState<string | null>(null);
@@ -489,6 +494,7 @@ export function AcpAgentPanel({ floating = false, onToggleFloating }: { floating
 
     const submit = async () => {
         const text = prompt.trim();
+        const draftAtSend = prompt;
         const references = useAgentStore.getState().canvasReferences;
         if ((!text && !references.length) || sending || !projectId || !activeId) return;
         setPrompt("");
@@ -499,10 +505,14 @@ export function AcpAgentPanel({ floating = false, onToggleFloating }: { floating
         sendingRef.current = true;
         try {
             await sendAgentPrompt(projectId, activeId, finalPrompt);
-            useAgentStore.getState().setAgentState({ canvasReferences: [] });
+            // 用户在等待期间没有写新内容时才清引用；否则保留新草稿的引用
+            if (!promptRef.current) useAgentStore.getState().setAgentState({ canvasReferences: [] });
         } catch (cause) {
             setSending(false);
             sendingRef.current = false;
+            // 发送失败：恢复原文（若期间已输入新内容，拼在原文后），并强制写回编辑框
+            setPrompt((current) => (current ? `${draftAtSend}\n${current}` : draftAtSend));
+            setRestoreKey((key) => key + 1);
             setError(cause instanceof Error ? cause.message : String(cause));
         }
     };
@@ -696,6 +706,7 @@ export function AcpAgentPanel({ floating = false, onToggleFloating }: { floating
                         onPromptChange={setPrompt}
                         onSubmit={() => void submit()}
                         onStop={stop}
+                        restoreKey={restoreKey}
                         models={models}
                         model={currentModelName}
                         onModelChange={(value: string) => {

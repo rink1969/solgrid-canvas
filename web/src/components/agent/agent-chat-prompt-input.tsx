@@ -13,7 +13,16 @@ type ComposerCommand = { type: "resource"; query: string; length: number };
 type ComposerCandidate = { type: "resource"; reference: CanvasResourceReference };
 type ReferenceHover = { reference: AgentCanvasReference; left: number; top: number; width: number; height: number };
 
-export function AgentChatPromptInput({ value, disabled, placeholder, theme, onChange, onSubmit, onAddFiles }: {
+function placeCaretAtEnd(editor: HTMLElement) {
+    const range = document.createRange();
+    range.selectNodeContents(editor);
+    range.collapse(false);
+    const selection = window.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+}
+
+export function AgentChatPromptInput({ value, disabled, placeholder, theme, onChange, onSubmit, onAddFiles, restoreKey = 0 }: {
     value: string;
     disabled?: boolean;
     placeholder: string;
@@ -21,6 +30,8 @@ export function AgentChatPromptInput({ value, disabled, placeholder, theme, onCh
     onChange: (value: string) => void;
     onSubmit: () => void;
     onAddFiles?: (files: FileList | File[] | null) => void | Promise<void>;
+    // 发送失败时由父组件递增，强制把草稿重新写回编辑框（一次性，不参与逐字同步）
+    restoreKey?: number;
 }) {
     const containerRef = useRef<HTMLDivElement>(null);
     const editorRef = useRef<HTMLDivElement>(null);
@@ -33,6 +44,7 @@ export function AgentChatPromptInput({ value, disabled, placeholder, theme, onCh
     const [resourceCandidates, setResourceCandidates] = useState<CanvasResourceReference[]>([]);
     const [referenceHover, setReferenceHover] = useState<ReferenceHover | null>(null);
     const [syncTick, setSyncTick] = useState(0);
+    const lastRestoreKeyRef = useRef(restoreKey);
 
     const tokens = useMemo(() => parseAgentInlineTokens(value, canvasReferences), [canvasReferences, value]);
     const selectedReferenceIds = useMemo(() => new Set(canvasReferences.map((item) => item.nodeId)), [canvasReferences]);
@@ -47,6 +59,25 @@ export function AgentChatPromptInput({ value, disabled, placeholder, theme, onCh
     useEffect(() => {
         const editor = editorRef.current;
         if (!editor) return;
+        const domText = serializeEditor(editor);
+        // 发送成功后父组件把草稿清空：只在非组字期清一次，不参与逐字同步
+        if (value === "" && lastEmittedRef.current !== "" && domText !== "" && !composingRef.current) {
+            editor.replaceChildren();
+            lastEmittedRef.current = "";
+            return;
+        }
+        // 发送失败：父组件把草稿恢复回来，强制重写一次 DOM（组字中不打断）
+        if (restoreKey !== lastRestoreKeyRef.current && !composingRef.current) {
+            lastRestoreKeyRef.current = restoreKey;
+            editor.replaceChildren(...tokens.map((token) => {
+                if (token.type === "text") return document.createTextNode(token.value);
+                if (token.type === "skill") return document.createTextNode("");
+                return createReferenceToken(token.reference, theme);
+            }));
+            lastEmittedRef.current = value;
+            placeCaretAtEnd(editor);
+            return;
+        }
         // 编辑中一律不重建 DOM：重建会把光标/选区打到开头，也会打断输入法组字；外部改动等失焦后再对齐
         if (document.activeElement === editor) return;
         if (serializeEditor(editor) === value) {
@@ -59,7 +90,7 @@ export function AgentChatPromptInput({ value, disabled, placeholder, theme, onCh
             return createReferenceToken(token.reference, theme);
         }));
         lastEmittedRef.current = value;
-    }, [theme, tokens, value, syncTick]);
+    }, [restoreKey, theme, tokens, value, syncTick]);
 
     const emit = (next: string) => {
         lastEmittedRef.current = next;
