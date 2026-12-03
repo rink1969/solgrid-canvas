@@ -76,7 +76,7 @@ export function CanvasNodePromptPanel({ node, nodes, isRunning, onPromptChange, 
         if (!promptChanged && !composerChanged) return;
         // composerContent 是本地草稿时以它为准；只有 prompt 变了说明是外部（Agent/MCP）改写，
         // 这时用 prompt 覆盖旧草稿，避免输入框/生成继续使用旧内容。
-        const next = composerChanged && composerValue !== undefined ? composerValue : promptValue;
+        const next = composerChanged && composerValue != null ? composerValue : promptValue;
         if (isRunning || preservePromptRef.current) return;
         const field = rootRef.current?.querySelector("textarea, [contenteditable='true']");
         if (field && document.activeElement === field) return;

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
++ [修复] 新节点生成后老图片节点回退显示原提示词：把编辑草稿（composerContent）转交给新节点并从老节点清除，面板回退到 metadata.prompt，与老图一致。
+
 + [修复] 图片节点信息显示原图像素尺寸（`naturalWidth × naturalHeight`），没有原图元数据时才回退显示画布尺寸。
 
 + [修复] 生图结果节点框尺寸（反馈 #5）：修正合并顺序——先 mergeGeneratedNodes 再按产物尺寸 fit，避免本地 success 节点覆盖 fresh 的宽高；尺寸会通过 op 写回 daemon。

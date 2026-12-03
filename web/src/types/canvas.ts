@@ -47,7 +47,7 @@ export type CanvasNodeText = {
 
 export type CanvasNodeMetadata = {
     content?: string;
-    composerContent?: string;
+    composerContent?: string | null;
     prompt?: string;
     status?: CanvasNodeStatus;
     errorDetails?: string;

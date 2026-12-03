@@ -3176,9 +3176,13 @@ function InfiniteCanvasPage() {
                         ? [...new Set(buildNodeGenerationInputs(sourceNode.id, nodesRef.current, connectionsRef.current).flatMap((input) => (input.type === "group" ? input.children.map((child) => child.nodeId) : [input.nodeId])))]
                         : [sourceNode.id];
                     const edges = upstreamIds.map((fromNodeId) => ({ id: nanoid(), fromNodeId, toNodeId: targetNode.id }));
-                    nodesRef.current = [...nodesRef.current, targetNode];
+                    // 新节点承接了新提示词，老图片节点清掉草稿，回退显示自身的 prompt（与旧图一致）
+                    const sourceDraft = sourceNode.type === CanvasNodeType.Image && sourceNode.metadata?.composerContent;
+                    const nodesWithClearedDraft = (nodes: CanvasNodeData[]) =>
+                        sourceDraft ? nodes.map((node) => (node.id === sourceNode.id ? { ...node, metadata: { ...node.metadata, composerContent: null } } : node)) : nodes;
+                    nodesRef.current = [...nodesWithClearedDraft(nodesRef.current), targetNode];
                     connectionsRef.current = [...connectionsRef.current, ...edges];
-                    setNodes((prev) => [...prev, targetNode]);
+                    setNodes((prev) => [...nodesWithClearedDraft(prev), targetNode]);
                     setConnections((prev) => [...prev, ...edges]);
                     setSelectedNodeIds(new Set([targetNode.id]));
                     setDialogNodeId(targetNode.id);
