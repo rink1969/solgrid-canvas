@@ -321,7 +321,7 @@ export function CanvasNodeHoverToolbar({
     );
 }
 
-export function CanvasNodeInfoModal({ node, open, onClose }: { node: CanvasNodeData | null; open: boolean; onClose: () => void }) {
+export function CanvasNodeInfoModal({ node, open, onClose, groupChildCount = 0 }: { node: CanvasNodeData | null; open: boolean; onClose: () => void; groupChildCount?: number }) {
     const theme = canvasThemes[useThemeStore((state) => state.theme)];
     const { t } = useTranslation();
     const { message } = App.useApp();
@@ -333,6 +333,14 @@ export function CanvasNodeInfoModal({ node, open, onClose }: { node: CanvasNodeD
     const naturalHeight = Math.round(Number(node?.metadata?.naturalHeight) || 0);
     const originalSize = naturalWidth > 0 && naturalHeight > 0 ? `${naturalWidth} × ${naturalHeight}` : `${Math.round(node?.width || 0)} × ${Math.round(node?.height || 0)}`;
     const batchCount = node?.type === CanvasNodeType.Image ? node.metadata?.images?.length || 0 : 0;
+    const statusValue =
+        node?.type === CanvasNodeType.Group
+            ? [
+                  groupChildCount > 0 ? t("canvas.node.groupStatusMembers", { count: groupChildCount }) : t("canvas.node.groupStatusEmpty"),
+                  node.metadata?.collapsed ? t("canvas.node.groupStatusCollapsed") : t("canvas.node.groupStatusExpanded"),
+                  node.metadata?.locked ? t("canvas.node.groupStatusLocked") : t("canvas.node.groupStatusUnlocked"),
+              ].join(" · ")
+            : node?.metadata?.status || "idle";
     const json = useMemo(() => {
         if (!node) return "";
         return JSON.stringify(
@@ -413,7 +421,7 @@ export function CanvasNodeInfoModal({ node, open, onClose }: { node: CanvasNodeD
                             <InfoRow label={t("canvas.nodeToolbar.type")} value={node.type === CanvasNodeType.Group ? t("canvas.node.group") : node.type === CanvasNodeType.Config ? t("canvas.configNode.title") : [CanvasNodeType.Image, CanvasNodeType.Video, CanvasNodeType.Audio, CanvasNodeType.Text].includes(node.type as CanvasNodeType) ? t(`assets.kinds.${node.type}`) : getNodeDefinition(node.type)?.title || node.type} />
                             <InfoRow label={t("canvas.nodeToolbar.size")} value={originalSize} />
                             <InfoRow label={t("canvas.nodeToolbar.position")} value={`${Math.round(node.position.x)}, ${Math.round(node.position.y)}`} />
-                            <InfoRow label={t("canvas.nodeToolbar.status")} value={node.metadata?.status || "idle"} />
+                            <InfoRow label={t("canvas.nodeToolbar.status")} value={statusValue} />
                             {batchCount > 1 ? <InfoRow label={t("canvas.nodeToolbar.imageGroup")} value={t("canvas.configNode.images", { count: batchCount })} /> : null}
                             {node.metadata?.prompt ? <InfoRow label={t("canvas.configNode.prompt")} value={node.metadata.prompt} /> : null}
                             {node.metadata?.videoTaskId ? <InfoRow label={t("canvas.nodeToolbar.videoTaskId")} value={node.metadata.videoTaskId} /> : null}
