@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
-import { ChevronRight, Copy, Download, Group, Image as ImageIcon, Lock, Music2, Puzzle, RefreshCw, Star, Trash2, Video } from "lucide-react";
+import { ChevronRight, Copy, Download, Group, Image as ImageIcon, Lock, Music2, PenTool, Puzzle, RefreshCw, Star, Trash2, Video } from "lucide-react";
 
 import { canvasThemes } from "@/lib/canvas-theme";
 import { formatBytes } from "@/lib/image-utils";
@@ -58,6 +58,7 @@ type CanvasNodeProps = {
     onDeleteBatchImage?: (nodeId: string, imageId: string) => void;
     onRetry?: (node: CanvasNodeData) => void;
     onViewImage?: (node: CanvasNodeData, imageId?: string) => void;
+    onOpenWhiteboard?: (node: CanvasNodeData) => void;
     onSelectReference?: (nodeId: string) => void;
     onContextMenu: (event: React.MouseEvent, nodeId: string) => void;
     // 浏览/只读模式：禁用一切写操作（拖动/缩放/编辑/改名），查看与播放保留
@@ -128,6 +129,7 @@ export const CanvasNode = React.memo(function CanvasNode({
     onDeleteBatchImage,
     onRetry,
     onViewImage,
+    onOpenWhiteboard,
     onSelectReference,
     onContextMenu,
     readOnly = false,
@@ -437,6 +439,11 @@ export const CanvasNode = React.memo(function CanvasNode({
                         }
                         return;
                     }
+                    if (data.type === CanvasNodeType.Whiteboard) {
+                        event.stopPropagation();
+                        onOpenWhiteboard?.(data);
+                        return;
+                    }
                     if (definition?.onDoubleClick && pluginContext) {
                         if (definition.onDoubleClick(pluginContext)) event.stopPropagation();
                         return;
@@ -563,7 +570,30 @@ const nodeContentRenderers = {
     [CanvasNodeType.Video]: VideoNodeContent,
     [CanvasNodeType.Audio]: AudioNodeContent,
     [CanvasNodeType.Group]: GroupNodeContent,
+    [CanvasNodeType.Whiteboard]: WhiteboardNodeContent,
 } satisfies Record<CanvasNodeType, (props: NodeContentRendererProps) => ReactNode>;
+
+function WhiteboardNodeContent({ node, theme }: NodeContentRendererProps) {
+    const { t } = useTranslation();
+    if (!node.metadata?.content) {
+        return (
+            <div className="flex h-full w-full flex-col items-center justify-center gap-3" style={{ color: theme.node.placeholder }}>
+                <div className="flex size-14 items-center justify-center rounded-2xl" style={{ background: theme.toolbar.activeBg }}>
+                    <PenTool className="size-6 opacity-35" />
+                </div>
+                <span className="text-[10px] tracking-[0.18em] opacity-50">{t("canvas.node.emptyWhiteboard")}</span>
+            </div>
+        );
+    }
+    return (
+        <div className="relative h-full w-full overflow-hidden rounded-[18px]">
+            <img loading="lazy" decoding="async" src={node.metadata.content} alt={node.title} draggable={false} className="pointer-events-none h-full w-full select-none object-contain" />
+            <span className="pointer-events-none absolute left-2 top-2 rounded-md px-1.5 py-0.5 text-[10px] font-medium opacity-70" style={{ background: theme.toolbar.panel, color: theme.node.text }}>
+                {t("canvas.nodeTypes.whiteboard")}
+            </span>
+        </div>
+    );
+}
 
 function GroupNodeContent({ node, theme, groupChildCount }: NodeContentRendererProps) {
     const { t } = useTranslation();

@@ -14,6 +14,7 @@ import { requestAudioGeneration, storeGeneratedAudio } from "@/services/api/audi
 import { createVideoGenerationTask, isVideoTaskFailed, storeGeneratedVideo, waitForVideoGenerationTask } from "@/services/api/video";
 import { defaultConfig, useConfigStore, useEffectiveConfig } from "@/stores/use-config-store";
 import { ensureImagePreview, uploadImage } from "@/services/image-storage";
+import { assetKeyToUrl } from "@/services/api/assets";
 import { setActiveProjectId } from "@/lib/canvas/active-project";
 import { uploadMediaFile, type UploadedFile } from "@/services/file-storage";
 import { nanoid } from "nanoid";
@@ -48,6 +49,7 @@ import { CanvasHistoryDialog } from "@/components/canvas/canvas-history-dialog";
 import { CanvasSearch } from "@/components/canvas/canvas-search";
 import { CanvasLayoutCheckDialog } from "@/components/canvas/canvas-layout-check-dialog";
 import { CanvasGroupSettingsDialog } from "@/components/canvas/canvas-group-settings-dialog";
+import { CanvasWhiteboardDialog } from "@/components/canvas/canvas-whiteboard-dialog";
 import { CanvasErrorBoundary } from "@/components/canvas/canvas-error-boundary";
 import { CanvasToolbar } from "@/components/canvas/canvas-toolbar";
 import { AssetPickerModal, type InsertAssetPayload } from "@/components/canvas/asset-picker-modal";
@@ -423,6 +425,8 @@ function InfiniteCanvasPage() {
     const [historyOpen, setHistoryOpen] = useState(false);
     const [layoutCheckOpen, setLayoutCheckOpen] = useState(false);
     const [groupSettingsNodeId, setGroupSettingsNodeId] = useState<string | null>(null);
+    const [whiteboardNodeId, setWhiteboardNodeId] = useState<string | null>(null);
+    const [whiteboardAspectOpen, setWhiteboardAspectOpen] = useState(false);
     const [searchOpen, setSearchOpen] = useState(false);
     // Agent/daemon 远端改动：高亮受影响节点 5 秒，并在侧栏保留最近 20 条
     const [remoteHighlightIds, setRemoteHighlightIds] = useState<Set<string>>(new Set());
@@ -1083,6 +1087,17 @@ function InfiniteCanvasPage() {
     const rawToolbarNode = (toolbarNodeId ? nodeById.get(toolbarNodeId) || null : null) || (singleSelectedNodeId ? nodeById.get(singleSelectedNodeId) || null : null);
     const toolbarNode = rawToolbarNode && rawToolbarNode.id === titleHoverNodeId ? null : rawToolbarNode;
     const groupSettingsNode = groupSettingsNodeId ? nodeById.get(groupSettingsNodeId) || null : null;
+    const whiteboardNode = whiteboardNodeId ? nodeById.get(whiteboardNodeId) || null : null;
+    const whiteboardBaseNode = whiteboardNode?.metadata?.baseNodeId ? nodeById.get(whiteboardNode.metadata.baseNodeId) || null : null;
+    const whiteboardHasPreview = Boolean(whiteboardNode?.metadata?.content);
+    const whiteboardBlank = whiteboardNode?.metadata?.baseKind === "blank";
+    const whiteboardWidth = Math.max(1, Math.round(whiteboardNode?.metadata?.canvasWidth || whiteboardBaseNode?.metadata?.naturalWidth || whiteboardNode?.width || 1024));
+    const whiteboardHeight = Math.max(1, Math.round(whiteboardNode?.metadata?.canvasHeight || whiteboardBaseNode?.metadata?.naturalHeight || whiteboardNode?.height || 1024));
+    const whiteboardBackgroundUrl = whiteboardHasPreview
+        ? whiteboardNode?.metadata?.content
+        : whiteboardBlank
+          ? undefined
+          : whiteboardBaseNode?.metadata?.content || (whiteboardBaseNode?.metadata?.storageKey ? assetKeyToUrl(whiteboardBaseNode.metadata.storageKey) : undefined);
     const infoNode = infoNodeId ? nodeById.get(infoNodeId) || null : null;
     const cropNode = cropNodeId ? nodeById.get(cropNodeId) || null : null;
     const maskEditNode = maskEditNodeId ? nodeById.get(maskEditNodeId) || null : null;
@@ -1210,9 +1225,102 @@ function InfiniteCanvasPage() {
                     ? true
                     : isBuiltinType(type) && type !== CanvasNodeType.Text && type !== CanvasNodeType.Audio && type !== CanvasNodeType.Group;
             if (wantsPanel) setDialogNodeId(newNode.id);
+            return newNode;
         },
-        [effectiveConfig.canvasImageCount, effectiveConfig.count, effectiveConfig.imageModel, effectiveConfig.model, effectiveConfig.size, getOpenNodePosition],
+        [effectiveConfig.canvasImageCount, effectiveConfig.count, effectiveConfig.imageModel, effectiveConfig.model, effectiveConfig.size, getOpenNodePosition, t],
     );
+
+    const openWhiteboard = useCallback(
+        (nodeId: string) => {
+            const node = nodesRef.current.find((item) => item.id === nodeId);
+            if (!node || node.type !== CanvasNodeType.Whiteboard) return;
+            if (browseModeRef.current) {
+                message.info(t("canvas.browse.readOnlyHint"));
+                return;
+            }
+            if (node.metadata?.locked) {
+                message.warning(t("canvas.node.lockedDragHint"));
+                return;
+            }
+            setWhiteboardNodeId(nodeId);
+        },
+        [message, t],
+    );
+
+    const saveWhiteboard = useCallback(
+        async (blob: Blob, size: { width: number; height: number }) => {
+            const nodeId = whiteboardNodeId;
+            if (!nodeId) return;
+            const uploaded = await uploadImage(blob);
+            setNodes((prev) =>
+                prev.map((node) => {
+                    if (node.id !== nodeId) return node;
+                    const fitted = fitNodeSize(size.width, size.height, 340, 340);
+                    const centerX = node.position.x + node.width / 2;
+                    const centerY = node.position.y + node.height / 2;
+                    return {
+                        ...node,
+                        position: { x: centerX - fitted.width / 2, y: centerY - fitted.height / 2 },
+                        width: fitted.width,
+                        height: fitted.height,
+                        metadata: {
+                            ...node.metadata,
+                            content: uploaded.url,
+                            storageKey: uploaded.storageKey,
+                            previewStorageKey: uploaded.storageKey,
+                            naturalWidth: size.width,
+                            naturalHeight: size.height,
+                            canvasWidth: size.width,
+                            canvasHeight: size.height,
+                            status: "success",
+                            errorDetails: undefined,
+                        },
+                    };
+                }),
+            );
+            setWhiteboardNodeId(null);
+        },
+        [whiteboardNodeId],
+    );
+
+    const addBlankWhiteboard = useCallback(
+        (width: number, height: number) => {
+            const node = createNode(CanvasNodeType.Whiteboard);
+            if (!node) return;
+            const fitted = fitNodeSize(width, height, 340, 340);
+            setNodes((prev) =>
+                prev.map((item) =>
+                    item.id === node.id
+                        ? { ...item, width: fitted.width, height: fitted.height, metadata: { ...item.metadata, baseKind: "blank", canvasWidth: width, canvasHeight: height } }
+                        : item,
+                ),
+            );
+            setWhiteboardAspectOpen(false);
+            setWhiteboardNodeId(node.id);
+        },
+        [createNode],
+    );
+
+    const createWhiteboardFromImage = useCallback((image: CanvasNodeData) => {
+        if (!image.metadata?.content) return;
+        const width = Math.max(1, Math.round(image.metadata.naturalWidth || image.width));
+        const height = Math.max(1, Math.round(image.metadata.naturalHeight || image.height));
+        const created = createCanvasNode(CanvasNodeType.Whiteboard, { x: image.position.x + image.width + 96 + NODE_DEFAULT_SIZE[CanvasNodeType.Whiteboard].width / 2, y: image.position.y + image.height / 2 }, {
+            status: "idle",
+            baseKind: "image",
+            baseNodeId: image.id,
+            baseStorageKey: image.metadata.storageKey,
+            canvasWidth: width,
+            canvasHeight: height,
+        });
+        setNodes((prev) => [...prev, created]);
+        setConnections((prev) => [...prev, { id: nanoid(), fromNodeId: image.id, toNodeId: created.id }]);
+        setSelectedNodeIds(new Set([created.id]));
+        setSelectedConnectionId(null);
+        setToolbarNodeId(created.id);
+        setDialogNodeId(null);
+        setWhiteboardNodeId(created.id);
+    }, []);
 
     const deleteNodes = useCallback(
         (ids: Set<string>) => {
@@ -1844,11 +1952,98 @@ function InfiniteCanvasPage() {
         const initialPositions = dragRef.current.initialSelectedNodes;
         const movedIds = dragRef.current.movedIds;
 
+        // 单张图片拖到白板节点上：设为底图并打开编辑器，图片本身回到原位
+        let whiteboardDrop: { boardId: string; image: CanvasNodeData } | null = null;
+        if (movedIds.size === 1) {
+            const image = nodesRef.current.find((node) => movedIds.has(node.id) && node.type === CanvasNodeType.Image && node.metadata?.content);
+            const initial = image ? initialPositions.get(image.id) : null;
+            if (image && initial) {
+                const centerX = initial.x + dx + image.width / 2;
+                const centerY = initial.y + dy + image.height / 2;
+                const board = nodesRef.current.find(
+                    (node) =>
+                        node.type === CanvasNodeType.Whiteboard &&
+                        !node.metadata?.locked &&
+                        centerX >= node.position.x &&
+                        centerX <= node.position.x + node.width &&
+                        centerY >= node.position.y &&
+                        centerY <= node.position.y + node.height,
+                );
+                if (board) whiteboardDrop = { boardId: board.id, image };
+            }
+        }
+
         historyPausedRef.current = false;
         nodeDraggingRef.current = false;
         setIsNodeDragging(false);
         setDropTargetGroupId(null);
-        if (dragRef.current.hasMoved && clientX != null && clientY != null) {
+        if (whiteboardDrop) {
+            const drop = whiteboardDrop;
+            setNodes((prev) =>
+                prev.map((node) => {
+                    if (node.id === drop.image.id) {
+                        const initial = initialPositions.get(node.id);
+                        return initial ? { ...node, position: { ...initial } } : node;
+                    }
+                    if (node.id === drop.boardId && !node.metadata?.content) {
+                        return {
+                            ...node,
+                            metadata: {
+                                ...node.metadata,
+                                baseKind: "image",
+                                baseNodeId: drop.image.id,
+                                baseStorageKey: drop.image.metadata?.storageKey,
+                                canvasWidth: Math.max(1, Math.round(drop.image.metadata?.naturalWidth || drop.image.width)),
+                                canvasHeight: Math.max(1, Math.round(drop.image.metadata?.naturalHeight || drop.image.height)),
+                                status: "idle",
+                                errorDetails: undefined,
+                            },
+                        };
+                    }
+                    return node;
+                }),
+            );
+            const board = nodesRef.current.find((node) => node.id === drop.boardId);
+            const attachBase = () => {
+                setNodes((prev) =>
+                    prev.map((node) =>
+                        node.id === drop.boardId
+                            ? {
+                                  ...node,
+                                  metadata: {
+                                      ...node.metadata,
+                                      content: undefined,
+                                      storageKey: undefined,
+                                      previewStorageKey: undefined,
+                                      naturalWidth: undefined,
+                                      naturalHeight: undefined,
+                                      baseKind: "image",
+                                      baseNodeId: drop.image.id,
+                                      baseStorageKey: drop.image.metadata?.storageKey,
+                                      canvasWidth: Math.max(1, Math.round(drop.image.metadata?.naturalWidth || drop.image.width)),
+                                      canvasHeight: Math.max(1, Math.round(drop.image.metadata?.naturalHeight || drop.image.height)),
+                                      status: "idle",
+                                      errorDetails: undefined,
+                                  },
+                              }
+                            : node,
+                    ),
+                );
+                setConnections((prev) => (prev.some((edge) => edge.fromNodeId === drop.image.id && edge.toNodeId === drop.boardId) ? prev : [...prev, { id: nanoid(), fromNodeId: drop.image.id, toNodeId: drop.boardId }]));
+                requestAnimationFrame(() => openWhiteboard(drop.boardId));
+            };
+            if (board?.metadata?.content) {
+                Modal.confirm({
+                    title: t("canvas.whiteboard.replaceBaseTitle"),
+                    content: t("canvas.whiteboard.replaceBaseConfirm"),
+                    okText: t("common.confirm"),
+                    cancelText: t("common.cancel"),
+                    onOk: attachBase,
+                });
+            } else {
+                attachBase();
+            }
+        } else if (dragRef.current.hasMoved && clientX != null && clientY != null) {
             setNodes((prev) => {
                 const moved = prev.map((node) => {
                     const initial = initialPositions.get(node.id);
@@ -1894,7 +2089,7 @@ function InfiniteCanvasPage() {
                 }
             }
         }
-    }, []);
+    }, [message, openWhiteboard, t]);
 
     const handleGlobalMouseMove = useCallback(
         (event: MouseEvent) => {
@@ -4220,6 +4415,39 @@ function InfiniteCanvasPage() {
                 />
 
                 <CanvasHistoryDialog projectId={projectId} open={historyOpen} onClose={() => setHistoryOpen(false)} />
+                <Modal
+                    open={whiteboardAspectOpen}
+                    onCancel={() => setWhiteboardAspectOpen(false)}
+                    footer={null}
+                    width={360}
+                    title={t("canvas.whiteboard.aspectTitle")}
+                >
+                    <div className="grid grid-cols-3 gap-2 pt-2">
+                        {[
+                            { label: "1:1", width: 1024, height: 1024 },
+                            { label: "16:9", width: 1280, height: 720 },
+                            { label: "9:16", width: 720, height: 1280 },
+                        ].map((preset) => (
+                            <Button key={preset.label} onClick={() => addBlankWhiteboard(preset.width, preset.height)}>
+                                <span className="flex flex-col items-center leading-tight">
+                                    <span>{preset.label}</span>
+                                    <span className="text-[10px] opacity-50">{preset.width}×{preset.height}</span>
+                                </span>
+                            </Button>
+                        ))}
+                    </div>
+                </Modal>
+                <CanvasWhiteboardDialog
+                    open={Boolean(whiteboardNode)}
+                    width={whiteboardWidth}
+                    height={whiteboardHeight}
+                    backgroundUrl={whiteboardBackgroundUrl}
+                    baseUrl={whiteboardBaseNode?.metadata?.content || (whiteboardBaseNode?.metadata?.storageKey ? assetKeyToUrl(whiteboardBaseNode.metadata.storageKey) : undefined)}
+                    blank={whiteboardBlank}
+                    hasPreview={whiteboardHasPreview}
+                    onClose={() => setWhiteboardNodeId(null)}
+                    onSave={saveWhiteboard}
+                />
                 <CanvasGroupSettingsDialog
                     group={groupSettingsNode}
                     open={Boolean(groupSettingsNode)}
@@ -4345,6 +4573,7 @@ function InfiniteCanvasPage() {
                             onDeleteBatchImage={deleteBatchImage}
                             onRetry={handleNodeRetry}
                             onViewImage={handleNodeViewImage}
+                            onOpenWhiteboard={(node) => openWhiteboard(node.id)}
                             onSelectReference={selectNodeReference}
                             onContextMenu={handleNodeContextMenu}
                         />
@@ -4424,6 +4653,8 @@ function InfiniteCanvasPage() {
                     onSuperResolve={(node) => setSuperResolveNodeId(node.id)}
                     onAngle={(node) => setAngleNodeId(node.id)}
                     onViewImage={handleNodeViewImage}
+                    onSendToWhiteboard={(node) => createWhiteboardFromImage(node)}
+                    onOpenWhiteboard={(node) => openWhiteboard(node.id)}
                     onReversePrompt={createImageReversePromptNodes}
                     onRetry={(node) => void handleRetryNode(node)}
                     onToggleFreeResize={(node) => toggleNodeFreeResize(node.id)}
@@ -4477,6 +4708,7 @@ function InfiniteCanvasPage() {
                     showImageInfo={showImageInfo}
                     showNodeLabels={showNodeLabels}
                     onAddImage={() => createNode(CanvasNodeType.Image)}
+                    onAddWhiteboard={() => setWhiteboardAspectOpen(true)}
                     onAddVideo={() => createNode(CanvasNodeType.Video)}
                     onAddAudio={() => createNode(CanvasNodeType.Audio)}
                     onAddText={() => createNode(CanvasNodeType.Text)}

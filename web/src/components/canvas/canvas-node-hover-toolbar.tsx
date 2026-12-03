@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { App, Modal, Segmented, Tooltip } from "antd";
-import { Copy, Download, Ellipsis, FolderPlus, Image as ImageIcon, Info, Maximize2, MessageSquare, Minus, Music2, Plus, RefreshCw, Scissors, Settings2, Trash2, Ungroup, Upload, Video } from "lucide-react";
+import { Copy, Download, Ellipsis, FolderPlus, Image as ImageIcon, Info, Maximize2, MessageSquare, Minus, Music2, PenTool, Plus, RefreshCw, Scissors, Settings2, Trash2, Ungroup, Upload, Video } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { canvasThemes } from "@/lib/canvas-theme";
@@ -41,6 +41,8 @@ type CanvasNodeHoverToolbarProps = {
     onDelete: (node: CanvasNodeData) => void;
     onUngroup?: (node: CanvasNodeData) => void;
     onOpenGroupSettings?: (node: CanvasNodeData) => void;
+    onSendToWhiteboard?: (node: CanvasNodeData) => void;
+    onOpenWhiteboard?: (node: CanvasNodeData) => void;
     extraTools?: CanvasNodeToolbarItem[];
     // 浏览/只读模式：只保留查看类入口
     readOnly?: boolean;
@@ -83,6 +85,8 @@ export function CanvasNodeHoverToolbar({
     onDelete,
     onUngroup,
     onOpenGroupSettings,
+    onSendToWhiteboard,
+    onOpenWhiteboard,
     extraTools = [],
     readOnly = false,
 }: CanvasNodeHoverToolbarProps) {
@@ -147,6 +151,8 @@ export function CanvasNodeHoverToolbar({
 
     const baseToolbarTools: ToolbarTool[] = [
         { id: "info", title: t("canvas.nodeToolbar.infoTitle"), label: t("canvas.nodeToolbar.info"), icon: <Info className="size-4" />, onClick: () => onInfo(node) },
+        ...(node.type === CanvasNodeType.Whiteboard && onOpenWhiteboard ? [{ id: "editWhiteboard", title: t("canvas.node.editWhiteboard"), label: t("canvas.node.editWhiteboard"), icon: <PenTool className="size-4" />, onClick: () => onOpenWhiteboard(node) }] : []),
+        ...(node.type === CanvasNodeType.Image && node.metadata?.content && onSendToWhiteboard ? [{ id: "sendWhiteboard", title: t("canvas.node.sendToWhiteboard"), label: t("canvas.node.sendToWhiteboard"), icon: <PenTool className="size-4" />, onClick: () => onSendToWhiteboard(node) }] : []),
         ...(node.type === CanvasNodeType.Group && onOpenGroupSettings ? [{ id: "groupSettings", title: t("canvas.node.groupSettings"), label: t("canvas.node.groupSettings"), icon: <Settings2 className="size-4" />, onClick: () => onOpenGroupSettings(node) }] : []),
         ...(node.type === CanvasNodeType.Group && onUngroup ? [{ id: "ungroup", title: t("canvas.nodeToolbar.ungroupTitle"), label: t("canvas.nodeToolbar.ungroup"), icon: <Ungroup className="size-4" />, onClick: () => onUngroup(node) }] : []),
         // 组的「解散组」已经会移除组框；不再重复显示删除，避免两个入口行为相同
@@ -169,7 +175,7 @@ export function CanvasNodeHoverToolbar({
         ...(isAudio ? [{ id: "uploadAudio", title: t(hasAudio ? "canvas.nodeToolbar.replaceAudio" : "canvas.nodeToolbar.uploadAudio"), label: t(hasAudio ? "canvas.nodeToolbar.replaceAudio" : "canvas.nodeToolbar.uploadAudio"), icon: <Music2 className="size-4" />, onClick: () => onUpload(node) }] : []),
         ...(hasImage ? imageTools.map((tool) => ({ id: tool.id, title: tool.title, label: tool.label, icon: tool.icon, active: tool.active, onClick: tool.onClick })) : []),
     ];
-    const toolbarTools = hasImage ? [...baseToolbarTools, ...nodeToolbarTools].filter((tool) => quickImageToolIdSet.has(tool.id as ImageQuickToolId)) : [...baseToolbarTools, ...nodeToolbarTools, ...extraTools];
+    const toolbarTools = hasImage ? [...baseToolbarTools, ...nodeToolbarTools].filter((tool) => tool.id === "sendWhiteboard" || quickImageToolIdSet.has(tool.id as ImageQuickToolId)) : [...baseToolbarTools, ...nodeToolbarTools, ...extraTools];
     // 只读模式只保留「查看/信息/下载」，生成与编辑入口全部隐藏
     const visibleToolbarTools = readOnly ? toolbarTools.filter((tool) => ["info", "view", "download"].includes(String(tool.id))) : toolbarTools;
     const selectableImageToolbarTools = [...baseToolbarTools, ...nodeToolbarTools].filter((tool) => tool.id !== "retry") as ImageToolbarSettingsTool[];

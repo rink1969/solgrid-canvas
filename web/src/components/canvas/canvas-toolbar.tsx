@@ -1,7 +1,7 @@
 import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode, RefObject } from "react";
 import { useEffect, useRef, useState } from "react";
 import { Button, Segmented, Switch } from "antd";
-import { CircleDot, Eye, Eraser, Grid2x2, Group, Hand, Image as ImageIcon, Info, LocateFixed, Moon, MousePointer2, Music2, Palette, Puzzle, Redo2, Settings2, Square, Sun, Trash2, Type, Undo2, Upload, Video } from "lucide-react";
+import { CircleDot, Eye, Eraser, Grid2x2, Group, Hand, Image as ImageIcon, Info, LocateFixed, Moon, MousePointer2, Music2, Palette, PenTool, Puzzle, Redo2, Settings2, Square, Sun, Trash2, Type, Undo2, Upload, Video } from "lucide-react";
 
 import { canvasThemes, type CanvasBackgroundMode, type CanvasColorTheme, type CanvasTheme } from "@/lib/canvas-theme";
 import { getNodePluginId, listNodeDefinitions, useNodeRegistryVersion } from "@/lib/canvas/node-registry";
@@ -19,6 +19,7 @@ export function CanvasToolbar({
     showImageInfo,
     showNodeLabels,
     onAddImage,
+    onAddWhiteboard,
     onAddVideo,
     onAddAudio,
     onAddText,
@@ -46,6 +47,7 @@ export function CanvasToolbar({
     showImageInfo: boolean;
     showNodeLabels: boolean;
     onAddImage: () => void;
+    onAddWhiteboard: () => void;
     onAddVideo: () => void;
     onAddAudio: () => void;
     onAddText: () => void;
@@ -140,6 +142,9 @@ export function CanvasToolbar({
                 </ToolbarButton>
                 <ToolbarButton id="tool-image" label={t("canvas.toolbar.image")} hovered={hovered} hoverStyle={hoverStyle} wrapRef={wrapRef} onTipX={setTipX} onHover={setHovered} disabled={readOnly} onClick={onAddImage}>
                     <ImageIcon className="size-4.5" />
+                </ToolbarButton>
+                <ToolbarButton id="tool-whiteboard" label={t("canvas.toolbar.whiteboard")} hovered={hovered} hoverStyle={hoverStyle} wrapRef={wrapRef} onTipX={setTipX} onHover={setHovered} disabled={readOnly} onClick={onAddWhiteboard}>
+                    <PenTool className="size-4.5" />
                 </ToolbarButton>
                 <ToolbarButton id="tool-video" label={t("canvas.toolbar.video")} hovered={hovered} hoverStyle={hoverStyle} wrapRef={wrapRef} onTipX={setTipX} onHover={setHovered} disabled={readOnly} onClick={onAddVideo}>
                     <Video className="size-4.5" />
@@ -415,6 +420,7 @@ function toolLabel(id: string, t: (key: string) => string) {
     if (id === "tool-focus") return t("canvas.toolbar.focus");
     if (id === "tool-text") return t("canvas.toolbar.text");
     if (id === "tool-image") return t("canvas.toolbar.image");
+    if (id === "tool-whiteboard") return t("canvas.toolbar.whiteboard");
     if (id === "tool-video") return t("canvas.toolbar.video");
     if (id === "tool-audio") return t("canvas.toolbar.audio");
     if (id === "tool-config") return t("canvas.toolbar.config");

@@ -10,7 +10,7 @@ export const FORMAT = "solgrid-canvas/1";
 export const SCHEMA_VERSION = 1;
 
 // 画布节点类型 → JSON Canvas 的四种标准类型
-const TO_JSON_CANVAS = { text: "text", image: "file", video: "file", audio: "file", group: "group", config: "text" };
+const TO_JSON_CANVAS = { text: "text", image: "file", video: "file", audio: "file", group: "group", whiteboard: "file", config: "text" };
 const FROM_JSON_CANVAS = { text: "text", file: "image", group: "group", link: "text" };
 
 function backupFile(file) {
@@ -88,7 +88,7 @@ function nodeToJsonCanvas(node) {
         },
     };
     if (base.type === "text") base.text = node.metadata?.content || "";
-    if (base.type === "file") base.file = node.metadata?.assetId || node.metadata?.storageKey || "";
+    if (base.type === "file") base.file = node.metadata?.assetId || node.metadata?.storageKey || node.metadata?.previewStorageKey || "";
     return base;
 }
 
