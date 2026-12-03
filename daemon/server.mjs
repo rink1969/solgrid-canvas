@@ -732,13 +732,13 @@ async function handle(req, res) {
         const cacheKey = idempotencyKey ? `${id}:${idempotencyKey}` : "";
         if (cacheKey) {
             const hit = opIdempotency.get(cacheKey);
-            if (hit && Date.now() - hit.at < 10 * 60 * 1000) return sendJson(res, 200, { rev: hit.rev, deduped: true });
+            if (hit && Date.now() - hit.at < 10 * 60 * 1000) return sendJson(res, 200, { rev: hit.rev, changed: false, deduped: true });
         }
         try {
             const ops = normalizeOps(body.ops);
             const existing = store.readProject(id);
             if (!existing) return sendJson(res, 404, { error: "not_found" });
-            if (body.expectRev != null && existing.rev !== body.expectRev) return sendJson(res, 409, { error: "rev_conflict", rev: existing.rev });
+            if (body.expectRev != null && existing.rev !== body.expectRev) return sendJson(res, 409, { error: "rev_conflict", rev: existing.rev, changedScope: "document", hint: "viewport 不推进 rev；可带 retryOnConflict 重试" });
             const result = applyOps(store, id, ops);
             opLog.append(id, ops, body.origin || "user");
             const clientId = String(req.headers["x-canvas-client"] || url.searchParams.get("client") || "");
@@ -748,8 +748,8 @@ async function handle(req, res) {
                     for (const [key, value] of opIdempotency) if (Date.now() - value.at > 10 * 60 * 1000) opIdempotency.delete(key);
                 }
             }
-            broadcast({ type: "project.ops", id, rev: result.rev, ops: ops.length, clientId, origin: body.origin || "user", nodeIds: collectOpNodeIds(ops) });
-            return sendJson(res, 200, { rev: result.rev });
+            if (result.changed !== false) broadcast({ type: "project.ops", id, rev: result.rev, ops: ops.length, clientId, origin: body.origin || "user", nodeIds: collectOpNodeIds(ops) });
+            return sendJson(res, 200, { rev: result.rev, changed: result.changed !== false });
         } catch (error) {
             return sendJson(res, 400, { error: error.code || "invalid_op", message: error.message, failedOpIndex: error.failedOpIndex, opType: error.opType, opId: error.opId });
         }
@@ -909,7 +909,7 @@ async function handle(req, res) {
             if (!project || typeof project !== "object") return sendJson(res, 400, { error: "invalid_project" });
             const existing = store.readProject(id);
             if (existing && body?.expectRev != null && existing.rev !== body.expectRev) {
-                return sendJson(res, 409, { error: "rev_conflict", rev: existing.rev });
+                return sendJson(res, 409, { error: "rev_conflict", rev: existing.rev, changedScope: "document" });
             }
             if (existing && body?.expectRev == null) {
                 return sendJson(res, 409, { error: "rev_required", rev: existing.rev, message: "覆盖已有画布必须带 expectRev，请改用 /ops 增量修改" });
@@ -928,8 +928,8 @@ async function handle(req, res) {
             }
             if (saved.stripped > 0) log(`project ${id}: 剥离 ${saved.stripped} 个 dataURL（资产层接管前暂不支持内联图片）`);
             const clientId = String(req.headers["x-canvas-client"] || url.searchParams.get("client") || "");
-            broadcast({ type: "project.updated", id, rev: saved.rev, clientId });
-            return sendJson(res, 200, { rev: saved.rev, dir: saved.dir });
+            if (saved.changed !== false) broadcast({ type: "project.updated", id, rev: saved.rev, clientId });
+            return sendJson(res, 200, { rev: saved.rev, changed: saved.changed !== false, dir: saved.dir });
         }
         if (req.method === "DELETE") {
             if (!store.readProject(id)) return sendJson(res, 404, { error: "not_found" });

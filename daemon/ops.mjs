@@ -285,7 +285,7 @@ export function applyOps(store, projectId, ops) {
     // 成员变化后同步组框（锁定的组跳过）
     if (touchedIds.size) refitGroups(nodes, touchedIds);
     const saved = store.saveProject(projectId, { ...project, ...meta, nodes: [...nodes.values()], connections });
-    return { rev: saved.rev, nodes: nodes.size, connections: connections.length };
+    return { rev: saved.rev, changed: saved.changed !== false, nodes: nodes.size, connections: connections.length };
 }
 
 // 前端 diff 出的 op 在服务端再校验一次，避免把坏数据写进文档

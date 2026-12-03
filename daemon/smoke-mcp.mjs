@@ -241,6 +241,13 @@ try {
     const sensitive = await call("canvas_import_local", { projectId: "mcpproj", paths: [path.join(os.homedir(), ".dsh", ".credentials.yaml")] });
     check("敏感目录被拒绝", sensitive.isError, JSON.stringify(sensitive.data).slice(0, 200));
 
+    // retryOnConflict：先制造一次 rev 变化，再用旧 rev 重试
+    const revBefore = await call("canvas_get_state", { projectId: "mcpproj", mode: "summary" });
+    const stale = revBefore.data?.project?.rev;
+    await call("canvas_apply_ops", { projectId: "mcpproj", ops: [{ type: "update_meta", patch: { title: "并发标题" } }] });
+    const retried = await call("canvas_apply_ops", { projectId: "mcpproj", expectRev: stale, retryOnConflict: 1, ops: [{ type: "update_meta", patch: { title: "重试标题" } }] });
+    check("retryOnConflict 自动重试", !retried.isError && retried.data?.retried === 1 && typeof retried.data?.rev === "number", JSON.stringify(retried.data).slice(0, 200));
+
     const run = await call("canvas_run_nodes", { projectId: "mcpproj", nodeId: "anchor" });
     check("run_nodes 返回 approvalId / runIds", !run.isError && (typeof run.data?.approvalId === "string" || typeof run.data?.runs?.[0]?.runId === "string"), JSON.stringify(run.data).slice(0, 300));
     const runId = run.data?.runs?.[0]?.runId;

@@ -21,6 +21,12 @@ function backupFile(file) {
     }
 }
 
+function stableStringify(value) {
+    if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`;
+    if (value && typeof value === "object") return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${stableStringify(value[key])}`).join(",")}}`;
+    return JSON.stringify(value);
+}
+
 function ensureDir(dir) {
     fs.mkdirSync(dir, { recursive: true });
 }
@@ -182,29 +188,47 @@ export function createStore(root) {
         const dir = projectDir(id);
         ensureDir(path.join(dir, "assets"));
         const previous = readProject(id);
-        maybeAutoSnapshot(previous);
         const counter = { n: 0 };
         const nodes = stripDataUrls(Array.isArray(input.nodes) ? input.nodes : [], counter);
         const chatSessions = stripDataUrls(Array.isArray(input.chatSessions) ? input.chatSessions : [], counter);
         const now = new Date().toISOString();
-        const rev = (previous?.rev || 0) + 1;
+        const title = String(input.title || "未命名画布");
+        const backgroundMode = input.backgroundMode || "lines";
+        const showImageInfo = Boolean(input.showImageInfo);
+        const showNodeLabels = Boolean(input.showNodeLabels);
+        const activeChatId = input.activeChatId ?? null;
+        const connections = Array.isArray(input.connections) ? input.connections : [];
+        // viewport 是 UI 状态：只有文档内容变化才推进 rev / updatedAt / 自动快照
+        const documentChanged =
+            !previous ||
+            stableStringify(previous.nodes) !== stableStringify(nodes) ||
+            stableStringify(previous.connections) !== stableStringify(connections) ||
+            stableStringify(previous.chatSessions) !== stableStringify(chatSessions) ||
+            (previous.activeChatId ?? null) !== activeChatId ||
+            previous.title !== title ||
+            (previous.backgroundMode || "lines") !== backgroundMode ||
+            Boolean(previous.showImageInfo) !== showImageInfo ||
+            Boolean(previous.showNodeLabels) !== showNodeLabels;
+        if (documentChanged) maybeAutoSnapshot(previous);
+        const rev = documentChanged ? (previous?.rev || 0) + 1 : previous?.rev || 0;
+        const updatedAt = documentChanged ? input.updatedAt || now : previous?.updatedAt || input.updatedAt || now;
 
         const meta = {
             id,
             schemaVersion: SCHEMA_VERSION,
-            title: String(input.title || "未命名画布"),
+            title,
             createdAt: input.createdAt || previous?.createdAt || now,
-            updatedAt: input.updatedAt || now,
-            backgroundMode: input.backgroundMode || "lines",
-            showImageInfo: Boolean(input.showImageInfo),
-            showNodeLabels: Boolean(input.showNodeLabels),
+            updatedAt,
+            backgroundMode,
+            showImageInfo,
+            showNodeLabels,
             viewport: input.viewport || { x: 0, y: 0, k: 1 },
             rev,
         };
         const canvas = {
-            "x-solgrid": { format: FORMAT, chatSessions, activeChatId: input.activeChatId ?? null },
+            "x-solgrid": { format: FORMAT, chatSessions, activeChatId },
             nodes: nodes.map(nodeToJsonCanvas),
-            edges: (Array.isArray(input.connections) ? input.connections : []).map(connectionToEdge),
+            edges: connections.map(connectionToEdge),
         };
 
         // 保留上一版：写坏/半截文件时可回退（.bak 只留一份，够了）
@@ -212,7 +236,7 @@ export function createStore(root) {
         backupFile(path.join(dir, "canvas.json"));
         writeJsonAtomic(path.join(dir, "project.json"), meta);
         writeJsonAtomic(path.join(dir, "canvas.json"), canvas);
-        return { rev, stripped: counter.n, dir };
+        return { rev, changed: documentChanged, stripped: counter.n, dir };
     }
 
     function cleanupOrphanAssets(id, { minAgeMs = 7 * 24 * 60 * 60 * 1000 } = {}) {

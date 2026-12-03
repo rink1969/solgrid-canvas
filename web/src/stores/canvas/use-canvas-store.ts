@@ -103,6 +103,11 @@ export const useCanvasStore = create<CanvasStore>()((set, get) => ({
     replaceProjects: (projects, deletedProjects = []) => set({ projects, deletedProjects }),
     updateProject: (id, patch) =>
         set((state) => ({
-            projects: state.projects.map((project) => (project.id === id ? { ...project, ...patch, updatedAt: new Date().toISOString() } : project)),
+            projects: state.projects.map((project) => {
+            if (project.id !== id) return project;
+            // 视口属于 UI 状态：不刷新 updatedAt，避免缩放导致项目列表重排
+            const touchesDocument = Object.keys(patch).some((key) => key !== "viewport");
+            return { ...project, ...patch, updatedAt: touchesDocument ? new Date().toISOString() : project.updatedAt };
+        }),
         })),
 }));

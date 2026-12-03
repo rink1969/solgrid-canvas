@@ -2,6 +2,8 @@
 
 ## Unreleased
 
++ [修复] rev 只跟踪文档内容（反馈 #3）：viewport 保存不再推进 rev / updatedAt、不计入自动快照、不广播；`apply_ops` 返回 `changed`，409 带 `changedScope: "document"`，MCP `canvas_apply_ops` 新增 `retryOnConflict`。
+
 + [修复] 局部重绘/涂鸦沿用原图像素尺寸（反馈 #6）：请求 `size` 用原图 `naturalWidth×naturalHeight`，输出尺寸不一致时提示实际尺寸；节点记录本次请求尺寸。
 
 + [修复] 画布节点渲染崩溃（`showNodeLabels is not defined` / `remoteHighlighted`）：补齐 CanvasNode / CanvasToolbar 的 prop 声明与传参，并修掉对齐属性误挂右键菜单、吸附函数类型、`nodeBounds` 导入等一批类型遗漏；`tsc --noEmit` 与 Vite 转换阶段通过。

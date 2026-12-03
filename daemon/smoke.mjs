@@ -147,6 +147,13 @@ try {
     const placedPosition = afterPlace.json.project.nodes.find((node) => node.id === "n1").position;
     check("绝对定位坐标取整", placedPosition.x === 12 && placedPosition.y === -20, JSON.stringify(placedPosition));
     check("set_viewport 写回 meta.viewport", afterPlace.json.project.viewport?.k === 0.8, JSON.stringify(afterPlace.json.project.viewport));
+    // rev 只跟踪文档：viewport-only 不推进 rev / updatedAt
+    const beforeViewportOnly = afterPlace.json.project;
+    const viewportOnly = await api("POST", "/api/projects/smoke1/ops", { expectRev: beforeViewportOnly.rev, ops: [{ type: "set_viewport", viewport: { x: 9, y: 9, k: 1.2 } }] });
+    const afterViewportOnly = (await api("GET", "/api/projects/smoke1")).json.project;
+    check("viewport-only 不推进 rev", viewportOnly.status === 200 && viewportOnly.json?.changed === false && afterViewportOnly.rev === beforeViewportOnly.rev && afterViewportOnly.viewport?.k === 1.2 && afterViewportOnly.updatedAt === beforeViewportOnly.updatedAt, JSON.stringify({ res: viewportOnly.json, rev: afterViewportOnly.rev, updatedAt: afterViewportOnly.updatedAt, before: beforeViewportOnly.updatedAt }));
+    const staleRev = await api("POST", "/api/projects/smoke1/ops", { expectRev: 1, ops: [{ type: "update_meta", patch: { title: "旧 rev" } }] });
+    check("rev 冲突返回 changedScope", staleRev.status === 409 && staleRev.json?.changedScope === "document", JSON.stringify(staleRev.json));
 
     // 组框跟随成员：成员移动后组框按 24/52 内边距重算
     const groupSetup = await api("POST", "/api/projects/smoke1/ops", { ops: [
