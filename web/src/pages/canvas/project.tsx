@@ -1242,6 +1242,30 @@ function InfiniteCanvasPage() {
                 message.warning(t("canvas.node.lockedDragHint"));
                 return;
             }
+            // 从上游图片连到白板时，把该图片作为底图；不要求用户再拖一次
+            if (!node.metadata?.baseNodeId && !node.metadata?.content) {
+                const sourceId = connectionsRef.current.find((edge) => edge.toNodeId === nodeId)?.fromNodeId;
+                const source = sourceId ? nodesRef.current.find((item) => item.id === sourceId && item.type === CanvasNodeType.Image && item.metadata?.content) : null;
+                if (source) {
+                    setNodes((prev) =>
+                        prev.map((item) =>
+                            item.id === nodeId
+                                ? {
+                                      ...item,
+                                      metadata: {
+                                          ...item.metadata,
+                                          baseKind: "image",
+                                          baseNodeId: source.id,
+                                          baseStorageKey: source.metadata?.storageKey,
+                                          canvasWidth: Math.max(1, Math.round(source.metadata?.naturalWidth || source.width)),
+                                          canvasHeight: Math.max(1, Math.round(source.metadata?.naturalHeight || source.height)),
+                                      },
+                                  }
+                                : item,
+                        ),
+                    );
+                }
+            }
             setWhiteboardNodeId(nodeId);
         },
         [message, t],

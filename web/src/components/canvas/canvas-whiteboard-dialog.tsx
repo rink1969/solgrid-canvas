@@ -98,7 +98,7 @@ export function CanvasWhiteboardDialog({
         setReady(false);
         const ctx = base.getContext("2d");
         if (!ctx) return;
-        if (blank || !backgroundUrl) {
+        if (!backgroundUrl) {
             ctx.fillStyle = "#ffffff";
             ctx.fillRect(0, 0, width, height);
             setReady(true);
@@ -200,9 +200,20 @@ export function CanvasWhiteboardDialog({
 
     const resetMarks = () => {
         const base = baseRef.current;
-        if (!base || !baseUrl) return;
+        if (!base) return;
         const ctx = base.getContext("2d");
         if (!ctx) return;
+        if (blank) {
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, width, height);
+            commandsRef.current = [];
+            redoRef.current = [];
+            draftRef.current = null;
+            setHistoryVersion((value) => value + 1);
+            redraw();
+            return;
+        }
+        if (!baseUrl) return;
         const image = new Image();
         image.crossOrigin = "anonymous";
         image.onload = () => {
@@ -297,7 +308,7 @@ export function CanvasWhiteboardDialog({
                         <Tooltip title={t("canvas.whiteboard.clear")}>
                             <Button aria-label={t("canvas.whiteboard.clear")} icon={<RotateCcw className="size-4" />} onClick={clearSession} />
                         </Tooltip>
-                        {hasPreview && baseUrl ? (
+                        {hasPreview && (blank || baseUrl) ? (
                             <Tooltip title={t("canvas.whiteboard.reset")}>
                                 <Button danger aria-label={t("canvas.whiteboard.reset")} onClick={resetMarks}>{t("canvas.whiteboard.reset")}</Button>
                             </Tooltip>
