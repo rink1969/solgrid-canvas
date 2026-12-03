@@ -4434,7 +4434,7 @@ function InfiniteCanvasPage() {
                         onUngroup={ungroupSelection}
                         onAlign={alignSelected}
                         onDistribute={distributeSelected}
-                        onOpenGroupSettings={selectedNodes.some((node) => node.type === CanvasNodeType.Group) ? () => setGroupSettingsNodeId(selectedNodes.find((node) => node.type === CanvasNodeType.Group)?.id || null) : undefined}
+                        onOpenGroupSettings={(() => { const ownGroup = selectedNodes.find((node) => node.type === CanvasNodeType.Group); const memberGroupId = selectedNodes.map((node) => node.metadata?.groupId).find((groupId): groupId is string => Boolean(groupId)); const group = ownGroup || (memberGroupId ? nodeById.get(memberGroupId) : undefined); return group ? () => setGroupSettingsNodeId(group.id) : undefined; })()}
                     />
                 ) : null}
 
