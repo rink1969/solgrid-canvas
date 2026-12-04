@@ -62,7 +62,7 @@ import { usePluginHost } from "@/pages/canvas/hooks/use-plugin-host";
 import { buildCanvasResourceReferences, buildNodeMentionReferences, getGroupResourceNodes, isCanvasReferenceNode, type CanvasResourceReference } from "@/lib/canvas/canvas-resource-references";
 import { exportCanvasProjects } from "@/lib/canvas/canvas-export";
 import { applyNodeConfigPatch, audioMetadata, buildAudioGenerationMetadata, buildImageGenerationMetadata, createCanvasNode, imageMetadata, videoMetadata } from "@/lib/canvas/canvas-node-factory";
-import { applyGroupSelection, applyUngroupSelection, canGroupSelectedNodes, canUngroupSelectedNodes, collectGroupMemberNodes, findContainingGroupId, findGroupDropTarget, focusViewportForNode, getConnectionTargetAnchor, getGroupWrapRect, nodeBounds, normalizeConnection, snapNodesIntoGroup } from "@/lib/canvas/canvas-node-geometry";
+import { applyGroupSelection, applyUngroupSelection, canGroupSelectedNodes, canUngroupSelectedNodes, collectGroupMemberNodes, findContainingGroupId, findGroupDropTarget, focusViewportForNode, getConnectionTargetAnchor, getGroupWrapRect, nodeBounds, normalizeConnection } from "@/lib/canvas/canvas-node-geometry";
 import {
     audioExtension,
     buildAngleLabel,
@@ -236,6 +236,16 @@ function layoutGroupChildren(nodes: CanvasNodeData[], groupId: string): CanvasNo
     const arrangedMembers = arranged.filter((node) => positions.has(node.id));
     const wrap = getGroupWrapRect(arrangedMembers);
     return arranged.map((node) => (node.id === groupId ? { ...node, position: { x: wrap.x, y: wrap.y }, width: wrap.width, height: wrap.height } : node));
+}
+
+function setGroupCollapsedLocal(nodes: CanvasNodeData[], groupId: string, collapsed: boolean): CanvasNodeData[] {
+    const group = nodes.find((node) => node.id === groupId && node.type === CanvasNodeType.Group);
+    if (!group || group.metadata?.locked) return nodes;
+    if (collapsed) return nodes.map((node) => (node.id === groupId ? { ...node, width: 280, height: 72, metadata: { ...node.metadata, collapsed: true } } : node));
+    const members = nodes.filter((node) => node.type !== CanvasNodeType.Group && node.metadata?.groupId === groupId);
+    if (!members.length) return nodes.map((node) => (node.id === groupId ? { ...node, width: 760, height: 480, metadata: { ...node.metadata, collapsed: false } } : node));
+    const rect = getGroupWrapRect(members);
+    return nodes.map((node) => (node.id === groupId ? { ...node, position: { x: rect.x, y: rect.y }, width: rect.width, height: rect.height, metadata: { ...node.metadata, collapsed: false } } : node));
 }
 
 function refitGroupsLocal(nodes: CanvasNodeData[], groupIds: Iterable<string>): CanvasNodeData[] {
@@ -1254,8 +1264,10 @@ function InfiniteCanvasPage() {
             }
             // 从上游图片连到白板时，把该图片作为底图；不要求用户再拖一次
             if (!node.metadata?.baseNodeId && !node.metadata?.content) {
-                const sourceId = connectionsRef.current.find((edge) => edge.toNodeId === nodeId)?.fromNodeId;
-                const source = sourceId ? nodesRef.current.find((item) => item.id === sourceId && item.type === CanvasNodeType.Image && item.metadata?.content) : null;
+                const source = connectionsRef.current
+                    .filter((edge) => edge.toNodeId === nodeId)
+                    .map((edge) => nodesRef.current.find((item) => item.id === edge.fromNodeId && item.type === CanvasNodeType.Image && (item.metadata?.content || item.metadata?.storageKey)))
+                    .find(Boolean);
                 if (source) {
                     setNodes((prev) =>
                         prev.map((item) =>
@@ -1336,7 +1348,7 @@ function InfiniteCanvasPage() {
     );
 
     const createWhiteboardFromImage = useCallback((image: CanvasNodeData) => {
-        if (!image.metadata?.content) return;
+        if (!image.metadata?.content && !image.metadata?.storageKey) return;
         const width = Math.max(1, Math.round(image.metadata.naturalWidth || image.width));
         const height = Math.max(1, Math.round(image.metadata.naturalHeight || image.height));
         const created = createCanvasNode(CanvasNodeType.Whiteboard, { x: image.position.x + image.width + 96 + NODE_DEFAULT_SIZE[CanvasNodeType.Whiteboard].width / 2, y: image.position.y + image.height / 2 }, {
@@ -1447,14 +1459,7 @@ function InfiniteCanvasPage() {
     const toggleGroupCollapsed = useCallback((groupId: string) => {
         setNodes((prev) => {
             const group = prev.find((node) => node.id === groupId && node.type === CanvasNodeType.Group);
-            if (!group || group.metadata?.locked) return prev;
-            if (!group.metadata?.collapsed) {
-                return prev.map((node) => (node.id === groupId ? { ...node, width: 280, height: 72, metadata: { ...node.metadata, collapsed: true } } : node));
-            }
-            const members = prev.filter((node) => node.type !== CanvasNodeType.Group && node.metadata?.groupId === groupId);
-            if (!members.length) return prev.map((node) => (node.id === groupId ? { ...node, width: 760, height: 480, metadata: { ...node.metadata, collapsed: false } } : node));
-            const rect = getGroupWrapRect(members);
-            return prev.map((node) => (node.id === groupId ? { ...node, position: { x: rect.x, y: rect.y }, width: rect.width, height: rect.height, metadata: { ...node.metadata, collapsed: false } } : node));
+            return group ? setGroupCollapsedLocal(prev, groupId, !group.metadata?.collapsed) : prev;
         });
         setSelectedNodeIds(new Set([groupId]));
         setContextMenu(null);
@@ -1735,6 +1740,12 @@ function InfiniteCanvasPage() {
         (nodeId: string) => {
             const node = nodesRef.current.find((item) => item.id === nodeId);
             if (!node) return;
+            // 侧栏/搜索定位收起组的成员时，先展开组，否则节点是隐藏的
+            const groupId = node.metadata?.groupId;
+            if (groupId) {
+                const group = nodesRef.current.find((item) => item.id === groupId && item.type === CanvasNodeType.Group);
+                if (group?.metadata?.collapsed) setNodes((prev) => setGroupCollapsedLocal(prev, groupId, false));
+            }
             setHoverPreviewNodeId(null);
             const target = focusViewportForNode(node, size, measureFocusFrame(containerRef.current, nodeId));
             setSelectedNodeIds(new Set([nodeId]));
@@ -1989,7 +2000,7 @@ function InfiniteCanvasPage() {
         // 单张图片拖到白板节点上：设为底图并打开编辑器，图片本身回到原位
         let whiteboardDrop: { boardId: string; image: CanvasNodeData } | null = null;
         if (movedIds.size === 1) {
-            const image = nodesRef.current.find((node) => movedIds.has(node.id) && node.type === CanvasNodeType.Image && node.metadata?.content);
+            const image = nodesRef.current.find((node) => movedIds.has(node.id) && node.type === CanvasNodeType.Image && (node.metadata?.content || node.metadata?.storageKey));
             const initial = image ? initialPositions.get(image.id) : null;
             if (image && initial) {
                 const centerX = initial.x + dx + image.width / 2;
@@ -4778,24 +4789,6 @@ function InfiniteCanvasPage() {
                         canUngroup={contextMenu.type === "node" && canUngroupSelection}
                         locked={contextMenu.type === "node" ? Boolean(contextMenuNode?.metadata?.locked) : false}
                         isGroupNode={contextMenuNode?.type === CanvasNodeType.Group}
-                        groupLayout={contextMenuNode?.metadata?.groupLayout || "free"}
-                        groupColor={contextMenuNode?.metadata?.groupColor}
-                        groupCollapsed={Boolean(contextMenuNode?.metadata?.collapsed)}
-                        onGroupLayoutChange={
-                            contextMenu.type === "node" && contextMenuNode?.type === CanvasNodeType.Group
-                                ? (layout) => changeGroupLayout(contextMenu.nodeId, layout)
-                                : undefined
-                        }
-                        onGroupColorChange={
-                            contextMenu.type === "node" && contextMenuNode?.type === CanvasNodeType.Group
-                                ? (color) => changeGroupColor(contextMenu.nodeId, color)
-                                : undefined
-                        }
-                        onToggleGroupCollapsed={
-                            contextMenu.type === "node" && contextMenuNode?.type === CanvasNodeType.Group
-                                ? () => toggleGroupCollapsed(contextMenu.nodeId)
-                                : undefined
-                        }
                         onToggleLock={
                             contextMenu.type === "node"
                                 ? () => {

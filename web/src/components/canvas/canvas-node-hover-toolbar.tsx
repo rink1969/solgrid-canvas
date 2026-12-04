@@ -60,6 +60,7 @@ type ToolbarTool = {
     onClick: () => void;
     active?: boolean;
     danger?: boolean;
+    disabled?: boolean;
 };
 
 export function CanvasNodeHoverToolbar({
@@ -285,6 +286,7 @@ export function CanvasNodeHoverToolbar({
                                 label={node.metadata?.collapsed ? t("canvas.node.expandGroup") : t("canvas.node.collapseGroup")}
                                 icon={node.metadata?.collapsed ? <ChevronDown className="size-4" /> : <ChevronUp className="size-4" />}
                                 showLabel={false}
+                                disabled={Boolean(node.metadata?.locked)}
                                 onClick={() => onToggleGroupCollapsed(node)}
                             />
                         ) : null}
@@ -461,11 +463,11 @@ export function CanvasNodeInfoModal({ node, open, onClose, groupChildCount = 0 }
     );
 }
 
-function ToolbarAction({ title, label, icon, onClick, showLabel, active = false, danger = false }: ToolbarTool & { showLabel: boolean }) {
+function ToolbarAction({ title, label, icon, onClick, showLabel, active = false, danger = false, disabled = false }: ToolbarTool & { showLabel: boolean }) {
     const hasText = showLabel && Boolean(label);
     return (
         <Tooltip title={title} placement="top" mouseEnterDelay={0.2} color="#ffffff" styles={{ root: { color: "#242529", boxShadow: "0 8px 24px rgba(15,23,42,.16)", fontSize: 13, fontWeight: 500 } }}>
-            <button type="button" className={`group relative flex h-12 items-center whitespace-nowrap px-1.5 ${danger ? "text-[#ef4444]" : ""}`} onClick={onClick} aria-label={title}>
+            <button type="button" disabled={disabled} className={`group relative flex h-12 items-center whitespace-nowrap px-1.5 ${danger ? "text-[#ef4444]" : ""} ${disabled ? "opacity-40" : ""}`} onClick={onClick} aria-label={title}>
                 <span className={`flex h-9 items-center ${hasText ? "gap-2 px-2.5" : "justify-center px-2"} rounded-lg transition group-hover:bg-[#f0f0f1] ${active ? "bg-[#eeeeef]" : ""}`}>
                     {icon}
                     {hasText ? <span>{label}</span> : null}

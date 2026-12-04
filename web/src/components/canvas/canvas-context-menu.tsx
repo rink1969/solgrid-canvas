@@ -8,7 +8,7 @@ import { useThemeStore } from "@/stores/use-theme-store";
 import type { ContextMenuState } from "@/types/canvas";
 import type { VideoFramePosition } from "@/lib/canvas/canvas-video-frame";
 
-export function CanvasNodeContextMenu({ menu, canCaptureVideoFrame, canGroup, canUngroup, locked = false, isGroupNode = false, groupLayout = "free", groupColor, groupCollapsed = false, onClose, onCaptureVideoFrame, onDuplicate, onGroup, onUngroup, onToggleLock, onGroupLayoutChange, onGroupColorChange, onToggleGroupCollapsed, onSendToAgent, onDelete, readOnly = false }: { menu: ContextMenuState; canCaptureVideoFrame: boolean; canGroup?: boolean; canUngroup?: boolean; locked?: boolean; isGroupNode?: boolean; groupLayout?: "free" | "grid" | "horizontal" | "vertical"; groupColor?: string; groupCollapsed?: boolean; onClose: () => void; onCaptureVideoFrame: (position: VideoFramePosition) => void; onDuplicate: () => void; onGroup?: () => void; onUngroup?: () => void; onToggleLock?: () => void; onGroupLayoutChange?: (layout: "free" | "grid" | "horizontal" | "vertical") => void; onGroupColorChange?: (color: string) => void; onToggleGroupCollapsed?: () => void; onSendToAgent?: () => void; onDelete: () => void; readOnly?: boolean }) {
+export function CanvasNodeContextMenu({ menu, canCaptureVideoFrame, canGroup, canUngroup, locked = false, isGroupNode = false, onClose, onCaptureVideoFrame, onDuplicate, onGroup, onUngroup, onToggleLock, onSendToAgent, onDelete, readOnly = false }: { menu: ContextMenuState; canCaptureVideoFrame: boolean; canGroup?: boolean; canUngroup?: boolean; locked?: boolean; isGroupNode?: boolean; onClose: () => void; onCaptureVideoFrame: (position: VideoFramePosition) => void; onDuplicate: () => void; onGroup?: () => void; onUngroup?: () => void; onToggleLock?: () => void; onSendToAgent?: () => void; onDelete: () => void; readOnly?: boolean }) {
     const { t } = useTranslation();
     const theme = canvasThemes[useThemeStore((state) => state.theme)];
 
@@ -41,7 +41,7 @@ export function CanvasNodeContextMenu({ menu, canCaptureVideoFrame, canGroup, ca
             {menu.type === "node" && !readOnly && canUngroup ? <MenuButton icon={<Ungroup className="size-4" />} label={t("canvas.nodeToolbar.ungroup")} onClick={onUngroup} /> : null}
             {menu.type === "node" && !readOnly ? <MenuButton icon={<Plus className="size-4" />} label={t("canvas.controls.duplicate")} onClick={onDuplicate} /> : null}
             {menu.type === "node" && !readOnly && !isGroupNode && onToggleLock ? (
-                <MenuButton icon={locked ? <LockOpen className="size-4" /> : <Lock className="size-4" />} label={t(isGroupNode ? (locked ? "canvas.node.unlockGroup" : "canvas.node.lockGroup") : locked ? "canvas.node.unlock" : "canvas.node.lock")} onClick={onToggleLock} />
+                <MenuButton icon={locked ? <LockOpen className="size-4" /> : <Lock className="size-4" />} label={t(locked ? "canvas.node.unlock" : "canvas.node.lock")} onClick={onToggleLock} />
             ) : null}
             {!readOnly && !isGroupNode ? <MenuButton icon={<Trash2 className="size-4" />} label={t("canvas.controls.delete")} onClick={onDelete} danger disabled={menu.type === "node" && locked} title={menu.type === "node" && locked ? t("canvas.node.lockedDeleteReason") : undefined} /> : null}
             {menu.type === "node" && onSendToAgent ? <div className="px-3 pb-1 pt-2 text-[10px] uppercase tracking-wide opacity-40">{t("canvas.contextMenu.contentOps")}</div> : null}

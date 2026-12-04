@@ -103,7 +103,10 @@ export function CanvasWhiteboardDialog({
             ctx.fillRect(0, 0, width, height);
             setReady(true);
             redraw();
-            if (!blank && !backgroundUrl) setError(t("canvas.whiteboard.baseMissing"));
+            if (!blank && !backgroundUrl) {
+                setError(t("canvas.whiteboard.baseMissing"));
+                setReady(false);
+            }
             return;
         }
         const image = new Image();
@@ -117,7 +120,7 @@ export function CanvasWhiteboardDialog({
             ctx.fillStyle = "#ffffff";
             ctx.fillRect(0, 0, width, height);
             setError(t("canvas.whiteboard.loadFailed"));
-            setReady(true);
+            setReady(false);
             redraw();
         };
         image.src = backgroundUrl;

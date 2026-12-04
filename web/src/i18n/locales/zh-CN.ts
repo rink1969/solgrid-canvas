@@ -272,7 +272,7 @@ export default {
         },
         node: {
             node: "节点",
-            untitled: "未命名节点", renameHint: "双击修改节点名称", group: "组", nodeCount: "{{count}} 个节点", generating: "生成中", failed: "生成失败", retry: "重试", missingPlugin: "缺少插件", missingPluginDescription: "节点类型“{{type}}”的插件未安装或未启用", generateImage: "用文本生图", generate: "生图", editText: "双击编辑文字", emptyImage: "空图片节点", emptyVideo: "空视频节点", emptyAudio: "空音频节点", audio: "音频", batchExpanded: "图片组已展开", batchCollapsed: "图片组已收起", textBatchExpanded: "备选文本已展开", textBatchCollapsed: "备选文本已收起", createCopy: "创建副本", setPrimary: "设为主图", setPrimaryText: "设为主文本", lock: "锁定位置", unlock: "解除锁定", lockTitle: "已锁定位置（右键可解除）", lockedHint: "已锁定位置", unlockedHint: "已解除锁定", lockedDragHint: "节点已锁定位置，拖动无效（右键可解除）", lockedDeleteHint: "{{count}} 个节点已锁定位置，未删除", lockedDeleteReason: "已锁定位置，解除后才能删除", emptyWhiteboard: "空白色板", editWhiteboard: "编辑白板", sendToWhiteboard: "发送到白板", deletedToast: "已删除 {{count}} 个节点", undoDelete: "撤销", groupSettings: "组设置", layoutFree: "自由布局", groupLayout: "组布局", layoutGrid: "宫格排列", layoutHorizontal: "水平排列", layoutVertical: "垂直排列", groupColor: "背景颜色", groupColorNone: "无背景", collapseGroup: "收起组", expandGroup: "展开组", lockGroup: "锁定组（成员不可移动）", unlockGroup: "解除组锁定", groupLockedHint: "组已锁定：成员不能移动、加入或移出", groupStatusMembers: "{{count}} 个成员", groupStatusEmpty: "空组", groupStatusCollapsed: "已收起", groupStatusExpanded: "已展开", groupStatusLocked: "已锁定", groupStatusUnlocked: "未锁定"
+            untitled: "未命名节点", renameHint: "双击修改节点名称", group: "组", nodeCount: "{{count}} 个节点", generating: "生成中", failed: "生成失败", retry: "重试", missingPlugin: "缺少插件", missingPluginDescription: "节点类型“{{type}}”的插件未安装或未启用", generateImage: "用文本生图", generate: "生图", editText: "双击编辑文字", emptyImage: "空图片节点", emptyVideo: "空视频节点", emptyAudio: "空音频节点", audio: "音频", batchExpanded: "图片组已展开", batchCollapsed: "图片组已收起", textBatchExpanded: "备选文本已展开", textBatchCollapsed: "备选文本已收起", createCopy: "创建副本", setPrimary: "设为主图", setPrimaryText: "设为主文本", lock: "锁定位置", unlock: "解除锁定", lockTitle: "已锁定位置（右键可解除）", lockedHint: "已锁定位置", unlockedHint: "已解除锁定", lockedDragHint: "节点已锁定位置，拖动无效（右键可解除）", lockedDeleteHint: "{{count}} 个节点已锁定位置，未删除", lockedDeleteReason: "已锁定位置，解除后才能删除", emptyWhiteboard: "空白色板", editWhiteboard: "编辑白板", sendToWhiteboard: "发送到白板", deletedToast: "已删除 {{count}} 个节点", undoDelete: "撤销", layoutFree: "自由布局", groupLayout: "组布局", layoutGrid: "宫格排列", layoutHorizontal: "水平排列", layoutVertical: "垂直排列", groupColor: "背景颜色", collapseGroup: "收起组", expandGroup: "展开组", lockGroup: "锁定组（成员不可移动）", unlockGroup: "解除组锁定", groupLockedHint: "组已锁定：成员不能移动、加入或移出", groupStatusMembers: "{{count}} 个成员", groupStatusEmpty: "空组", groupStatusCollapsed: "已收起", groupStatusExpanded: "已展开", groupStatusLocked: "已锁定", groupStatusUnlocked: "未锁定"
         },
         browse: { enter: "进入浏览模式", exit: "退出浏览模式", active: "浏览模式 · 只读", readOnlyHint: "浏览模式下不可编辑；点顶部按钮退出" },
         whiteboard: {
@@ -281,13 +281,12 @@ export default {
             brush: "画笔", rect: "矩形", ellipse: "椭圆", line: "直线", arrow: "箭头", eraser: "橡皮擦",
             color: "颜色", width: "线宽", fill: "填充", stroke: "描边",
             undo: "撤销", redo: "重做", clear: "清空本次", save: "保存", saving: "保存中",
-            baseMissing: "底图缺失", loadFailed: "底图加载失败", noBase: "没有底图",
+            baseMissing: "底图缺失", loadFailed: "底图加载失败",
             bakedHint: "旧标记已经烘焙在合成图上，只能继续叠加，不能单独编辑",
             resetHint: "重置标注会清空已有标记",
             replaceBaseTitle: "替换底图",
             replaceBaseConfirm: "白板已有标记，替换底图会清空当前合成图。继续？",
             reset: "重置标注",
-            baseExists: "白板已有标记，先重置标注再更换底图",
         },
         trash: { open: "回收站", title: "回收站", description: "删除的画布会在这里保留 30 天，可恢复或彻底删除。", empty: "回收站是空的", loadFailed: "读取回收站失败", restore: "恢复", restoreTitle: "恢复「{{title}}」？", restoreDescription: "恢复后会重新出现在画布列表，节点与资产保持不变。", restored: "已恢复「{{title}}」", restoreFailed: "恢复失败", deleteForever: "彻底删除", deleteTitle: "彻底删除「{{title}}」？", deleteDescription: "删除后无法恢复，画布与资产会一起移除。", deleted: "已彻底删除「{{title}}」", deleteFailed: "删除失败", deletedAt: "删除于 {{time}}" },
         history: { open: "版本历史", title: "版本历史", hint: "自动快照：每 5 分钟或 20 次写入；默认保留最近 50 份。回滚前会再存一份当前状态。", namePlaceholder: "给快照起个名字（可选）", save: "保存快照", saved: "快照已保存", saveFailed: "保存快照失败", loadFailed: "读取版本历史失败", empty: "还没有快照", restore: "回滚", restoreTitle: "回滚到这个版本？", restoreDescription: "画布将回到 {{time}}（rev {{rev}}）的状态；当前状态会先自动存一份快照。", restored: "已回滚", restoreFailed: "回滚失败", deleteTitle: "删除这个快照？", deleteDescription: "删除后无法恢复。", deleteFailed: "删除快照失败", reasons: { auto: "自动快照", manual: "手动快照", "before-restore": "回滚前自动保存" } },
