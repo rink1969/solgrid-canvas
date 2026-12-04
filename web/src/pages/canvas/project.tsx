@@ -246,7 +246,7 @@ function refitGroupsLocal(nodes: CanvasNodeData[], groupIds: Iterable<string>): 
         const index = next.findIndex((node) => node.id === groupId);
         if (index < 0) continue;
         const group = next[index];
-        if (group.type !== CanvasNodeType.Group || group.metadata?.locked) continue;
+        if (group.type !== CanvasNodeType.Group || group.metadata?.locked || group.metadata?.collapsed) continue;
         const members = next.filter((node) => node.type !== CanvasNodeType.Group && node.metadata?.groupId === groupId);
         if (!members.length) continue;
         const rect = getGroupWrapRect(members);

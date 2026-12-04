@@ -22,7 +22,7 @@ function refitGroups(nodes, touchedIds) {
     }
     for (const groupId of groupIds) {
         const group = nodes.get(groupId);
-        if (!group || group.type !== "group" || group.metadata?.locked) continue;
+        if (!group || group.type !== "group" || group.metadata?.locked || group.metadata?.collapsed) continue;
         const members = [...nodes.values()].filter((node) => node.type !== "group" && node.metadata?.groupId === groupId);
         if (!members.length) continue;
         const left = Math.min(...members.map((node) => node.position.x));
