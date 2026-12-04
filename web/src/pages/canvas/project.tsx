@@ -2084,6 +2084,8 @@ function InfiniteCanvasPage() {
                     return initial ? { ...node, position: { x: initial.x + dx, y: initial.y + dy } } : node;
                 });
                 const movingGroup = prev.some((node) => movedIds.has(node.id) && node.type === CanvasNodeType.Group);
+                // 拖动整个组时，成员跟着组走，不能因为收起后的组框变小而重新判断归属
+                const movedGroupIds = new Set(prev.filter((node) => node.type === CanvasNodeType.Group && movedIds.has(node.id)).map((node) => node.id));
                 const previousGroupIds = new Set<string>();
                 for (const id of movedIds) {
                     const groupId = prev.find((node) => node.id === id)?.metadata?.groupId;
@@ -2101,6 +2103,8 @@ function InfiniteCanvasPage() {
                 const assignedGroupIds = new Set<string>();
                 const dropped = moved.map((node) => {
                     if (!movedIds.has(node.id) || node.type === CanvasNodeType.Group) return node;
+                    // 收起组拖动时成员中心不在缩小的组框内，保留原 groupId
+                    if (node.metadata?.groupId && movedGroupIds.has(node.metadata.groupId)) return node;
                     const groupId = findContainingGroupId(node, moved);
                     if (node.metadata?.groupId === groupId) return node;
                     if (groupId) assignedGroupIds.add(groupId);
