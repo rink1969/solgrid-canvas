@@ -187,6 +187,8 @@ export function CanvasNodeHoverToolbar({
     // 只读模式只保留「查看/信息/下载」，生成与编辑入口全部隐藏
     const visibleToolbarTools = readOnly ? toolbarTools.filter((tool) => ["info", "view", "download"].includes(String(tool.id))) : toolbarTools;
     const selectableImageToolbarTools = [...baseToolbarTools, ...nodeToolbarTools].filter((tool) => tool.id !== "retry") as ImageToolbarSettingsTool[];
+    const infoToolbarTool = visibleToolbarTools.find((tool) => tool.id === "info");
+    const toolbarToolsAfterInfo = visibleToolbarTools.filter((tool) => tool.id !== "info");
 
     const closeImageToolSettings = () => {
         setImageToolSettingsOpen(false);
@@ -223,7 +225,8 @@ export function CanvasNodeHoverToolbar({
                 onMouseDown={(event) => event.stopPropagation()}
                 onPointerDown={(event) => event.stopPropagation()}
             >
-                {node.type === CanvasNodeType.Group ? (
+                {infoToolbarTool ? <ToolbarAction {...infoToolbarTool} showLabel={isImage ? showImageToolLabels : true} /> : null}
+                {!readOnly && node.type === CanvasNodeType.Group ? (
                     <>
                         {onGroupLayoutChange ? (
                             <Dropdown
@@ -303,7 +306,7 @@ export function CanvasNodeHoverToolbar({
                         <span className="mx-1 h-6 w-px bg-[#e5e7eb]" />
                     </>
                 ) : null}
-                {visibleToolbarTools.map((tool) => (
+                {toolbarToolsAfterInfo.map((tool) => (
                     <ToolbarAction key={tool.id} {...tool} showLabel={isImage ? showImageToolLabels : true} />
                 ))}
                 {hasImage ? <ToolbarAction id="more" title={t("canvas.imageTools.configure")} label={t("canvas.imageTools.more")} icon={<Ellipsis className="size-4" />} active={imageToolSettingsOpen} onClick={openImageToolSettings} showLabel={showImageToolLabels} /> : null}
