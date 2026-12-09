@@ -1050,7 +1050,7 @@ function MediaInfoBar({ node }: { node: CanvasNodeData }) {
     const height = Math.round(isVideo ? videoSize?.height || node.metadata?.naturalHeight || node.height : node.metadata?.naturalHeight || node.height);
     const size = formatBytes(node.metadata?.bytes || 0);
     return (
-        <div className="pointer-events-none absolute right-3 z-40 max-w-[calc(100%-24px)]" style={{ top: node.metadata?.locked && node.metadata?.status === "loading" ? 80 : 48 }}>
+        <div className={`pointer-events-none absolute left-3 top-3 z-40 max-w-[calc(100%-24px)] ${isVideo ? "" : "transition-opacity group-hover/node:opacity-0"}`}>
             <span className="max-w-full truncate rounded-md bg-black/55 px-2 py-1 text-[11px] font-medium leading-none text-white backdrop-blur-sm">
                 {width} x {height}
                 {size ? ` · ${size}` : ""}
