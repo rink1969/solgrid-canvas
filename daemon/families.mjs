@@ -141,8 +141,9 @@ function seedanceVideo({ params, mediaUrls }) {
         content,
         resolution: seedanceResolution(params.resolution),
         duration: Math.max(4, Math.min(15, Math.round(Number(params.seconds) || 5))),
-        generate_audio: params.generateAudio === "true" || params.generateAudio === true,
     };
+    // 不显式传 false：未指定时交给平台默认（Seedance 默认生成同步音频）
+    if (params.generateAudio !== undefined) body.generate_audio = params.generateAudio === "true" || params.generateAudio === true;
     // 首尾帧模式要求 adaptive；参考模式沿用画布比例（从 size 推断，未知则自适应）
     body.ratio = mode === "frames" ? "adaptive" : ratioFromSize(params.size) || "adaptive";
     return body;

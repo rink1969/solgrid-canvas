@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## Unreleased
+
++ [修复] Seedance 2.0 fast 生成视频无声音：前端未继承全局「生成声音」导致 params 缺 generateAudio，daemon 又显式发送 generate_audio:false；现在前端回填全局默认，daemon 未指定时不再强制 false。
+
 ## 0.3.4 - 2026-12-09
 
 + [新增] 提示词面板「参考内容」缩略图支持双击聚焦到对应画布节点，并关闭当前提示词面板。

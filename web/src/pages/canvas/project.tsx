@@ -3260,16 +3260,17 @@ function InfiniteCanvasPage() {
                     return;
                 }
                 const rawBody = rawParsed.value;
+                const globalConfig = useConfigStore.getState().config;
                 const params: Record<string, unknown> = {
                     prompt: context.prompt,
                     references,
                     ...(rawBody ? { rawBody } : {}),
                     size: sourceNode.metadata?.size,
                     count: Math.max(1, Number(sourceNode.metadata?.count) || 1),
-                    seconds: sourceNode.metadata?.seconds,
-                    resolution: sourceNode.metadata?.vquality,
-                    generateAudio: sourceNode.metadata?.generateAudio,
-                    videoMode: sourceNode.metadata?.videoMode,
+                    seconds: sourceNode.metadata?.seconds ?? globalConfig.videoSeconds,
+                    resolution: sourceNode.metadata?.vquality ?? globalConfig.vquality,
+                    generateAudio: sourceNode.metadata?.generateAudio ?? globalConfig.videoGenerateAudio ?? "true",
+                    videoMode: sourceNode.metadata?.videoMode ?? globalConfig.videoMode,
                     audioVoice: sourceNode.metadata?.audioVoice,
                     audioFormat: sourceNode.metadata?.audioFormat,
                     audioSpeed: sourceNode.metadata?.audioSpeed,
