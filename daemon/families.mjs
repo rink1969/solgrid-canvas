@@ -126,7 +126,8 @@ function wan3Video({ params, mediaUrls }) {
         const ratio = ratioFromSize(params.size);
         parameters.ratio = ["16:9", "4:3", "1:1", "3:4", "9:16"].includes(ratio) ? ratio : "adaptive";
     }
-    if (params.generateAudio !== undefined) parameters.audio = params.generateAudio === "true" || params.generateAudio === true;
+    // 默认生成声音；只有调用方明确传 false 才关闭
+    parameters.audio = params.generateAudio === undefined ? true : params.generateAudio === "true" || params.generateAudio === true;
     return media.length ? { input: { prompt, media }, parameters } : { input: { prompt }, parameters };
 }
 
@@ -143,7 +144,8 @@ function seedanceVideo({ params, mediaUrls }) {
         duration: Math.max(4, Math.min(15, Math.round(Number(params.seconds) || 5))),
     };
     // 不显式传 false：未指定时交给平台默认（Seedance 默认生成同步音频）
-    if (params.generateAudio !== undefined) body.generate_audio = params.generateAudio === "true" || params.generateAudio === true;
+    // 默认生成同步音频；只有调用方明确传 false 才关闭
+    body.generate_audio = params.generateAudio === undefined ? true : params.generateAudio === "true" || params.generateAudio === true;
     // 首尾帧模式要求 adaptive；参考模式沿用画布比例（从 size 推断，未知则自适应）
     body.ratio = mode === "frames" ? "adaptive" : ratioFromSize(params.size) || "adaptive";
     return body;
@@ -182,7 +184,7 @@ function audioFamily({ params, endpoint }) {
 const FAMILIES = [
     { id: "alibaba-image", match: (provider, endpoint) => provider === "alibaba" && endpoint.startsWith("/v1/image/"), build: alibabaImage },
     { id: "alibaba-wan-video", match: (provider, endpoint) => provider === "alibaba" && /^\/v1\/video\/wan2\.7-(i2v|t2v|r2v)$/.test(endpoint), build: wanVideo },
-    { id: "alibaba-wan3-video", match: (provider, endpoint) => provider === "alibaba" && /^\/v1\/video\/wan3(\.\d+)?$/.test(endpoint), build: wan3Video },
+    { id: "alibaba-wan3-video", match: (provider, endpoint) => provider === "alibaba" && /^\/v1\/video\/wan3(\.\d+)?(-prime)?$/.test(endpoint), build: wan3Video },
     { id: "bytedance-seedance", match: (provider, endpoint) => provider === "bytedance" && endpoint.startsWith("/v1/video/seedance"), build: seedanceVideo },
     { id: "audio", match: (provider, endpoint) => /text-to-speech|t2a_v2|stable-audio\/text-to-audio|\/v1\/music$|\/v1\/sound-generation$/.test(endpoint), build: audioFamily },
 ];

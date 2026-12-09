@@ -2,6 +2,8 @@
 
 ## Unreleased
 
++ [修复] 视频默认带声音：wan3.0 / wan3.0-prime 显式 audio=true，Seedance 显式 generate_audio=true（未指定时）；同时把 wan3.0-prime 纳入 wan3 family 路由。
+
 + [修复] Seedance 2.0 fast 生成视频无声音：前端未继承全局「生成声音」导致 params 缺 generateAudio，daemon 又显式发送 generate_audio:false；现在前端回填全局默认，daemon 未指定时不再强制 false。
 
 ## 0.3.4 - 2026-12-09
