@@ -13,6 +13,7 @@ import { isImeComposing } from "@/lib/keyboard-event";
 import { buildNodeContext } from "@/lib/canvas/plugin-node-context";
 import { useThemeStore } from "@/stores/use-theme-store";
 import { CanvasResourceMentionTextarea } from "./canvas-resource-mention-textarea";
+import { useVideoNaturalSize } from "./use-video-natural-size";
 import { CanvasNodeType, type CanvasNodeData, type CanvasNodeImage, type CanvasNodeText, type Position } from "@/types/canvas";
 import type { CanvasNodeContext, CanvasPluginHost } from "@/types/canvas-plugin";
 import type { CanvasResourceReference } from "@/lib/canvas/canvas-resource-references";
@@ -514,7 +515,7 @@ export const CanvasNode = React.memo(function CanvasNode({
                     </div>
                 ) : null}
 
-                {showImageInfo && hasImageContent ? <ImageInfoBar node={data} /> : null}
+                {showImageInfo && (hasImageContent || hasVideoContent) ? <MediaInfoBar node={data} /> : null}
 
                 {!isGroup && !hasImageContent && !hasVideoContent && !hasAudioContent ? <div className="pointer-events-none absolute inset-x-0 bottom-0 h-12" style={{ background: `linear-gradient(to top, ${theme.canvas.background}66, transparent)` }} /> : null}
 
@@ -1042,12 +1043,14 @@ function ImageSlotStatus({ image }: { image?: CanvasNodeImage }) {
     );
 }
 
-function ImageInfoBar({ node }: { node: CanvasNodeData }) {
-    const width = Math.round(node.metadata?.naturalWidth || node.width);
-    const height = Math.round(node.metadata?.naturalHeight || node.height);
+function MediaInfoBar({ node }: { node: CanvasNodeData }) {
+    const isVideo = node.type === CanvasNodeType.Video;
+    const videoSize = useVideoNaturalSize(node.metadata?.content, isVideo);
+    const width = Math.round(isVideo ? videoSize?.width || node.metadata?.naturalWidth || node.width : node.metadata?.naturalWidth || node.width);
+    const height = Math.round(isVideo ? videoSize?.height || node.metadata?.naturalHeight || node.height : node.metadata?.naturalHeight || node.height);
     const size = formatBytes(node.metadata?.bytes || 0);
     return (
-        <div className="pointer-events-none absolute bottom-3 right-3 z-40 max-w-[calc(100%-24px)]">
+        <div className={`pointer-events-none absolute z-40 max-w-[calc(100%-24px)] ${isVideo ? "bottom-12 right-3" : "bottom-3 right-3"}`}>
             <span className="max-w-full truncate rounded-md bg-black/55 px-2 py-1 text-[11px] font-medium leading-none text-white backdrop-blur-sm">
                 {width} x {height}
                 {size ? ` · ${size}` : ""}
