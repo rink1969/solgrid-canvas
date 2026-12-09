@@ -333,10 +333,36 @@ export function CanvasNodeInfoModal({ node, open, onClose, groupChildCount = 0 }
     const { message } = App.useApp();
     const [view, setView] = useState<"info" | "json">("info");
     const [projectsDir, setProjectsDir] = useState("");
+    const [videoNaturalSize, setVideoNaturalSize] = useState<{ width: number; height: number } | null>(null);
     const imageBytes = node?.type === CanvasNodeType.Image && node.metadata?.content ? getDataUrlByteSize(node.metadata.content) : 0;
-    // 信息面板显示原图像素尺寸，而不是画布上的显示尺寸
-    const naturalWidth = Math.round(Number(node?.metadata?.naturalWidth) || 0);
-    const naturalHeight = Math.round(Number(node?.metadata?.naturalHeight) || 0);
+
+    useEffect(() => {
+        if (!open || node?.type !== CanvasNodeType.Video || !node.metadata?.content) {
+            setVideoNaturalSize(null);
+            return;
+        }
+        let cancelled = false;
+        setVideoNaturalSize(null);
+        const video = document.createElement("video");
+        video.preload = "metadata";
+        video.onloadedmetadata = () => {
+            if (cancelled || !video.videoWidth || !video.videoHeight) return;
+            setVideoNaturalSize({ width: video.videoWidth, height: video.videoHeight });
+        };
+        video.onerror = () => {
+            if (!cancelled) setVideoNaturalSize(null);
+        };
+        video.src = node.metadata.content;
+        return () => {
+            cancelled = true;
+            video.removeAttribute("src");
+            video.load();
+        };
+    }, [open, node?.id, node?.metadata?.content, node?.type]);
+
+    // 信息面板显示素材真实像素尺寸，而不是画布上的显示尺寸
+    const naturalWidth = Math.round(Number(node?.type === CanvasNodeType.Video ? videoNaturalSize?.width || node?.metadata?.naturalWidth : node?.metadata?.naturalWidth) || 0);
+    const naturalHeight = Math.round(Number(node?.type === CanvasNodeType.Video ? videoNaturalSize?.height || node?.metadata?.naturalHeight : node?.metadata?.naturalHeight) || 0);
     const originalSize = naturalWidth > 0 && naturalHeight > 0 ? `${naturalWidth} × ${naturalHeight}` : `${Math.round(node?.width || 0)} × ${Math.round(node?.height || 0)}`;
     const batchCount = node?.type === CanvasNodeType.Image ? node.metadata?.images?.length || 0 : 0;
     const statusValue =
