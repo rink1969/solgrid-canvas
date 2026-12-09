@@ -25,6 +25,7 @@ export function CanvasVideoSegmentDialog({ node, projectId, open, onClose }: { n
     const { message } = App.useApp();
     const videoRef = useRef<HTMLVideoElement>(null);
     const [duration, setDuration] = useState(0);
+    const [videoHeight, setVideoHeight] = useState(0);
     const [range, setRange] = useState<[number, number]>([0, 5]);
     const [prompt, setPrompt] = useState("");
     const [mode, setMode] = useState<"flf" | "videoedit">("flf");
@@ -70,11 +71,17 @@ export function CanvasVideoSegmentDialog({ node, projectId, open, onClose }: { n
     );
 
     const onLoadedMetadata = () => {
-        const total = videoRef.current?.duration || 0;
+        const video = videoRef.current;
+        const total = video?.duration || 0;
         if (!total) return;
+        setVideoHeight(video?.videoHeight || 0);
         setDuration(total);
         setRange((current) => clampRange(current[1] > total ? [0, Math.min(5, total)] : current, total));
     };
+
+    const declaredHeight = Number((/(\d{3,4})/.exec(String(node.metadata?.vquality || "")) || [])[1] || 0);
+    const sourceHeight = videoHeight || declaredHeight;
+    const sourceTier = sourceHeight >= 1080 ? 1080 : sourceHeight >= 720 ? 720 : sourceHeight > 0 ? 480 : 0;
 
     const estimate = useMemo(() => {
         if (!catalog || !duration) return null;
@@ -236,6 +243,14 @@ export function CanvasVideoSegmentDialog({ node, projectId, open, onClose }: { n
                         </div>
                     </div>
                 </div>
+
+                {sourceTier > 0 && sourceTier < 720 ? (
+                    <Alert
+                        type="warning"
+                        showIcon
+                        message={`原片为 ${sourceHeight}P；片段重生成接口仅支持 720P/1080P，生成片段会缩放回原片分辨率`}
+                    />
+                ) : null}
 
                 <div>
                     <div className="mb-1 text-xs opacity-70">修改要求</div>
