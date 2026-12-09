@@ -1,6 +1,6 @@
 # CHANGELOG
 
-## Unreleased
+## 0.3.5 - 2026-12-09
 
 + [修复] 视频默认带声音：wan3.0 / wan3.0-prime 显式 audio=true，Seedance 显式 generate_audio=true（未指定时）；同时把 wan3.0-prime 纳入 wan3 family 路由。
 
