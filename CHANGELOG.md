@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## Unreleased
+
++ [修复] 图片尺寸误显示为 1024×1024：`readImageMeta` 加载失败/超时不再兜底 1024；生成结果优先使用 daemon 写入的尺寸；daemon 读取项目时按资产文件头自动修复已有的 1024 元数据。
+
 ## 0.3.5 - 2026-12-09
 
 + [修复] 视频默认带声音：wan3.0 / wan3.0-prime 显式 audio=true，Seedance 显式 generate_audio=true（未指定时）；同时把 wan3.0-prime 纳入 wan3 family 路由。

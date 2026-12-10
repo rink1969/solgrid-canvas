@@ -4,6 +4,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { imageSizeFromFile } from "./image-size.mjs";
 
 export const FORMAT = "solgrid-canvas/1";
 // 项目数据格式版本：后续结构变更时递增，并按版本做迁移
@@ -141,6 +142,37 @@ export function createStore(root) {
         return path.join(projectsDir, id);
     }
 
+    // 尺寸修复使用文件头，和浏览器端图片探测解耦；按 mtime/size 缓存避免每次读盘。
+    const imageSizeCache = new Map();
+    function imageSizeForAsset(projectId, storageKey) {
+        if (typeof storageKey !== "string" || !storageKey.startsWith(`asset:${projectId}/`)) return null;
+        const file = path.join(projectsDir, projectId, "assets", path.basename(storageKey.slice(storageKey.indexOf("/") + 1)));
+        try {
+            const stat = fs.statSync(file);
+            const key = `${file}:${stat.mtimeMs}:${stat.size}`;
+            const cached = imageSizeCache.get(key);
+            if (cached) return cached;
+            const size = imageSizeFromFile(file);
+            if (size) imageSizeCache.set(key, size);
+            return size;
+        } catch {
+            return null;
+        }
+    }
+
+    function repairImageDimensions(nodes, projectId) {
+        return nodes.map((node) => {
+            if (node.type !== "image" || !node.metadata?.storageKey) return node;
+            const naturalWidth = Number(node.metadata.naturalWidth) || 0;
+            const naturalHeight = Number(node.metadata.naturalHeight) || 0;
+            // 只修复缺失或经典的 1024 兜底值，避免每次加载都重读正常图片
+            if (naturalWidth > 0 && naturalHeight > 0 && !(naturalWidth === 1024 && naturalHeight === 1024)) return node;
+            const size = imageSizeForAsset(projectId, node.metadata.storageKey);
+            if (!size || (size.width === naturalWidth && size.height === naturalHeight)) return node;
+            return { ...node, metadata: { ...node.metadata, naturalWidth: size.width, naturalHeight: size.height } };
+        });
+    }
+
     function readProject(id) {
         const dir = projectDir(id);
         const meta = readJson(path.join(dir, "project.json"));
@@ -159,7 +191,8 @@ export function createStore(root) {
             nodes: (() => {
                 const nodes = (canvas.nodes || []).map(fromJsonCanvasNode);
                 const groupIds = new Set(nodes.filter((node) => node.type === "group").map((node) => node.id));
-                return nodes.map((node) => { if (!node.metadata?.groupId || groupIds.has(node.metadata.groupId)) return node; const { groupId: _groupId, ...metadata } = node.metadata; return { ...node, metadata }; });
+                const cleaned = nodes.map((node) => { if (!node.metadata?.groupId || groupIds.has(node.metadata.groupId)) return node; const { groupId: _groupId, ...metadata } = node.metadata; return { ...node, metadata }; });
+                return repairImageDimensions(cleaned, id);
             })(),
             connections: (canvas.edges || []).map(fromEdge),
             chatSessions: ext.chatSessions || [],

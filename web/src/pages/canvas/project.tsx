@@ -2879,7 +2879,16 @@ function InfiniteCanvasPage() {
                 const output = final.outputs?.[0];
                 if (!output) throw new Error("平台没有返回产物");
                 const meta = await readImageMeta(output.url);
-                return { url: output.url, storageKey: output.storageKey, width: meta.width, height: meta.height, bytes: output.bytes, mimeType: output.mime, provider, endpoint };
+                return {
+                    url: output.url,
+                    storageKey: output.storageKey,
+                    width: meta?.width ?? node.metadata?.naturalWidth ?? node.width,
+                    height: meta?.height ?? node.metadata?.naturalHeight ?? node.height,
+                    bytes: output.bytes,
+                    mimeType: output.mime,
+                    provider,
+                    endpoint,
+                };
             } finally {
                 solgridRunIdsRef.current.delete(childId);
             }
@@ -2897,7 +2906,7 @@ function InfiniteCanvasPage() {
             const maskNodeId = nanoid();
             const childId = nanoid();
             // 反馈 #6：局部重绘必须沿用原图像素尺寸，掩膜坐标才能一一对应
-            const sourceMeta = node.metadata?.naturalWidth && node.metadata?.naturalHeight ? { width: node.metadata.naturalWidth, height: node.metadata.naturalHeight } : await readImageMeta(node.metadata.content);
+            const sourceMeta = (node.metadata?.naturalWidth && node.metadata?.naturalHeight ? { width: node.metadata.naturalWidth, height: node.metadata.naturalHeight } : await readImageMeta(node.metadata.content)) ?? { width: node.width, height: node.height };
             const sourceWidth = Math.round(sourceMeta.width) || Math.round(node.width);
             const sourceHeight = Math.round(sourceMeta.height) || Math.round(node.height);
             const requestedSize = `${sourceWidth}*${sourceHeight}`;
@@ -3366,6 +3375,8 @@ function InfiniteCanvasPage() {
                         );
                     } else if (mode === "image") {
                         const meta = await readImageMeta(output.url);
+                        const width = meta?.width ?? (Number(sourceNode.metadata?.naturalWidth) || 0);
+                        const height = meta?.height ?? (Number(sourceNode.metadata?.naturalHeight) || 0);
                         setNodes((prev) =>
                             prev.map((node) =>
                                 node.id === nodeId
@@ -3373,7 +3384,7 @@ function InfiniteCanvasPage() {
                                           ...node,
                                           metadata: {
                                               ...node.metadata,
-                                              ...imageMetadata({ url: output.url, storageKey: output.storageKey, width: meta.width, height: meta.height, bytes: output.bytes, mimeType: output.mime }),
+                                              ...imageMetadata({ url: output.url, storageKey: output.storageKey, width, height, bytes: output.bytes, mimeType: output.mime }),
                                               prompt: context.prompt,
                                               provider,
                                               endpoint,
@@ -3418,7 +3429,7 @@ function InfiniteCanvasPage() {
                                 metadata = audioMetadata({ url: item.url, storageKey: item.storageKey, bytes: item.bytes, mimeType: item.mime, durationMs: meta.durationMs });
                             } else {
                                 const meta = await readImageMeta(item.url);
-                                metadata = imageMetadata({ url: item.url, storageKey: item.storageKey, width: meta.width, height: meta.height, bytes: item.bytes, mimeType: item.mime });
+                                metadata = imageMetadata({ url: item.url, storageKey: item.storageKey, width: meta?.width ?? 0, height: meta?.height ?? 0, bytes: item.bytes, mimeType: item.mime });
                             }
                             const type = item.mime?.startsWith("video/") ? CanvasNodeType.Video : item.mime?.startsWith("audio/") ? CanvasNodeType.Audio : CanvasNodeType.Image;
                             // 多产物节点按产物真实宽高比建节点，并带上生成参数，避免面板显示成默认 1:1
@@ -4258,7 +4269,7 @@ function InfiniteCanvasPage() {
             const storedImage = image.storageKey ? { url: image.dataUrl, storageKey: image.storageKey, width: 1, height: 1, bytes: 0, mimeType: "image/png" } : await uploadImage(image.dataUrl);
             await ensureImagePreview(storedImage.storageKey);
             const meta = storedImage.width === 1 && storedImage.height === 1 ? await readImageMeta(storedImage.url) : storedImage;
-            const config = fitNodeSize(meta.width, meta.height);
+            const config = fitNodeSize(meta?.width || 512, meta?.height || 512);
             const center = screenToCanvas((containerRef.current?.getBoundingClientRect().left || 0) + size.width / 2, (containerRef.current?.getBoundingClientRect().top || 0) + size.height / 2);
             const id = `image-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
             const node: CanvasNodeData = {
@@ -4268,7 +4279,7 @@ function InfiniteCanvasPage() {
                 position: { x: center.x - config.width / 2, y: center.y - config.height / 2 },
                 width: config.width,
                 height: config.height,
-                metadata: { ...imageMetadata({ ...storedImage, width: meta.width, height: meta.height }), prompt: image.prompt },
+                metadata: { ...imageMetadata({ ...storedImage, width: meta?.width || 512, height: meta?.height || 512 }), prompt: image.prompt },
             };
 
             setNodes((prev) => [...prev, node]);

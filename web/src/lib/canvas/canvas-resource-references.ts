@@ -37,6 +37,7 @@ export async function resolveCanvasReferenceImages(references: CanvasResourceRef
         const meta = metadata?.naturalWidth && metadata.naturalHeight
             ? { width: metadata.naturalWidth, height: metadata.naturalHeight, mimeType: metadata.mimeType || dataUrl.match(/^data:([^;]+)/)?.[1] || "image/png" }
             : await readImageMeta(dataUrl);
+        if (!meta) throw new Error(i18n.t("agent.composer.mentions.imageReadFailed", { title: reference.title }));
         return {
             id: `canvas:${node.id}`,
             name: reference.title,

@@ -41,12 +41,25 @@ export function readFileAsDataUrl(file: File) {
 }
 
 export function readImageMeta(dataUrl: string) {
-    return new Promise<{ width: number; height: number; mimeType: string }>((resolve) => {
+    return new Promise<{ width: number; height: number; mimeType: string } | null>((resolve) => {
         const image = new Image();
-        const done = () => resolve({ width: image.naturalWidth || 1024, height: image.naturalHeight || 1024, mimeType: dataUrl.match(/^data:([^;]+)/)?.[1] || "image/png" });
-        image.onload = done;
-        image.onerror = done;
-        setTimeout(done, 3000);
+        let settled = false;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const finish = (value: { width: number; height: number; mimeType: string } | null) => {
+            if (settled) return;
+            settled = true;
+            if (timer) clearTimeout(timer);
+            resolve(value);
+        };
+        image.onload = () => {
+            if (!image.naturalWidth || !image.naturalHeight) {
+                finish(null);
+                return;
+            }
+            finish({ width: image.naturalWidth, height: image.naturalHeight, mimeType: dataUrl.match(/^data:([^;]+)/)?.[1] || "image/png" });
+        };
+        image.onerror = () => finish(null);
+        timer = setTimeout(() => finish(null), 3000);
         image.src = dataUrl;
     });
 }
