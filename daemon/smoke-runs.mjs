@@ -11,6 +11,8 @@ const PORT = 17398;
 const TOKEN = "smoke-runs-token";
 const HOME = fs.mkdtempSync(path.join(os.tmpdir(), "solgrid-canvas-runs-"));
 const BASE = `http://127.0.0.1:${PORT}`;
+import { installV1FetchShim } from "./test/v1-fetch-shim.mjs";
+installV1FetchShim(BASE);
 
 const child = spawn(process.execPath, [path.join(here, "server.mjs")], {
     cwd: here,
@@ -115,7 +117,7 @@ try {
     check("产物已落地", Array.isArray(run?.outputs) && run.outputs.length === 1 && run.outputs[0].storageKey.startsWith("asset:smokeproj/"), JSON.stringify(run?.outputs));
     const outputFile = path.join(HOME, "projects", "smokeproj", "assets", run.outputs[0].file);
     check("产物文件存在", fs.existsSync(outputFile), outputFile);
-    check("产物 storageKey 可拼地址", run.outputs[0].url === `/api/projects/smokeproj/assets/${run.outputs[0].file}`);
+    check("产物 storageKey 可拼地址", run.outputs[0].url === `/api/v1/projects/smokeproj/assets/${run.outputs[0].file}`);
 
     // 节点回填：daemon 完成 run 时把结果写进 canvas.json
     const projectAfterRun = await fetch(`${BASE}/api/projects/smokeproj`, { headers }).then((r) => r.json());

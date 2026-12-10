@@ -74,6 +74,16 @@ node bin/solgrid-canvas.mjs sync-config --from <profile> --profile acp
 
 装好后在 Agent 里直接说：“在画布上建 3 个文本节点连成链”“读一下我选中的节点”“把这几张图放到视频节点右边”“生成这个图片节点”。Agent 发起生成时默认会弹确认框，你点允许才会计费；也可以在「设置 → 偏好设置」开启「允许 Agent 自动发起生成」，费用上限由 solgrid 平台每日额度控制。
 
+## E2E 测试
+
+```bash
+npm run e2e
+# 跳过真实生成，只验证 API / 画布渲染
+E2E_REAL_GENERATION=0 npm run e2e
+```
+
+E2E 使用独立临时 `CANVAS_HOME`、独立 daemon/Vite/Chrome，不会碰用户项目。默认会调用一次真实图片生成（`E2E_PROVIDER` / `E2E_ENDPOINT` / `E2E_PROMPT` 可覆盖），需要本机 Chrome 和已登录的 solgrid CLI。
+
 ## 文档
 
 | 文档 | 内容 |
@@ -84,6 +94,7 @@ node bin/solgrid-canvas.mjs sync-config --from <profile> --profile acp
 | [notes/solgrid-findings.md](notes/solgrid-findings.md) | 平台实测结论（并发、幂等、URL 过期、日预算、无 mask inpaint） |
 | [notes/lapian-methodology.md](notes/lapian-methodology.md) | 拉片方法论（抽帧、拼图、三轮 vision、产出布点） |
 | [daemon/README.md](daemon/README.md) | daemon 接口、数据布局、自测 |
+| [docs/DAEMON_API_REVIEW.md](docs/DAEMON_API_REVIEW.md) | daemon API v1 收敛方案与路由约定 |
 | [AGENTS.md](AGENTS.md) | 本项目开发约束（架构铁律） |
 | [upstream_readme.md](upstream_readme.md) | 上游 infinite-canvas 原始 README（历史参考） |
 

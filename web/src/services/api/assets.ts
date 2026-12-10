@@ -20,21 +20,23 @@ export function assetKeyToUrl(storageKey: string) {
     const projectId = rest.slice(0, slash);
     const file = rest.slice(slash + 1);
     if (!PROJECT_ID.test(projectId) || !ASSET_FILE.test(file)) return "";
-    return `/api/projects/${projectId}/assets/${file}`;
+    return `/api/v1/projects/${projectId}/assets/${file}`;
 }
 
 export async function uploadAsset(blob: Blob, mimeType?: string, projectId = getActiveProjectId()): Promise<UploadedAsset> {
     const mime = mimeType || blob.type || "application/octet-stream";
-    const response = await fetch(`/api/projects/${projectId}/assets?mime=${encodeURIComponent(mime)}`, {
+    const response = await fetch(`/api/v1/projects/${projectId}/assets?mime=${encodeURIComponent(mime)}`, {
         method: "POST",
         body: blob,
         headers: { "content-type": mime },
     });
     if (!response.ok) throw new Error(`资产上传失败：${response.status}`);
-    const saved = (await response.json()) as { file: string; bytes: number; mime: string };
+    const payload = (await response.json()) as { data?: { file: string; bytes: number; mime: string }; error?: { message?: string } };
+    if (!payload.data) throw new Error(payload.error?.message || `资产上传失败：${response.status}`);
+    const saved = payload.data;
     return {
         storageKey: `${ASSET_PREFIX}${projectId}/${saved.file}`,
-        url: `/api/projects/${projectId}/assets/${saved.file}`,
+        url: `/api/v1/projects/${projectId}/assets/${saved.file}`,
         bytes: saved.bytes,
         mime: saved.mime,
     };

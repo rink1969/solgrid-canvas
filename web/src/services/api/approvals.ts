@@ -10,18 +10,7 @@ export type CanvasApproval = {
     createdAt?: string;
 };
 
-async function request<T>(pathname: string, init?: { method?: string; body?: string }): Promise<T> {
-    const response = await fetch(`/api${pathname}`, {
-        method: init?.method,
-        body: init?.body,
-        headers: { "content-type": "application/json" },
-    });
-    if (!response.ok) {
-        const detail = await response.text().catch(() => "");
-        throw new Error(`daemon ${pathname} → ${response.status} ${detail}`.trim());
-    }
-    return (await response.json()) as T;
-}
+import { request } from "@/services/api/http";
 
 export async function listPendingApprovals(projectId: string): Promise<CanvasApproval[]> {
     const data = await request<{ approvals: CanvasApproval[] }>(`/approvals?projectId=${encodeURIComponent(projectId)}&status=pending`);

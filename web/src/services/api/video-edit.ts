@@ -10,17 +10,7 @@ export type VideoEditJob = {
     resultStorageKey?: string;
 };
 
-async function request<T>(pathname: string, init?: { method?: string; body?: string }): Promise<T> {
-    const response = await fetch(`/api${pathname}`, {
-        method: init?.method,
-        body: init?.body,
-        headers: { "content-type": "application/json" },
-    });
-    const text = await response.text();
-    const data = text ? JSON.parse(text) : null;
-    if (!response.ok) throw new Error(data?.message || `daemon ${pathname} → ${response.status}`);
-    return data as T;
-}
+import { request } from "@/services/api/http";
 
 export function createVideoEdit(input: { projectId: string; sourceNodeId: string; start: number; end: number; prompt: string; mode: "flf" | "videoedit"; resolution: "720P" | "1080P"; replace?: boolean }) {
     return request<{ job: VideoEditJob }>("/video-edits", { method: "POST", body: JSON.stringify(input) }).then((data) => data.job);

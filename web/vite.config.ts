@@ -53,8 +53,8 @@ export default defineConfig(({ mode }) => {
     // .env.local 里的 CANVAS_TOKEN / CANVAS_DAEMON_URL 只在 dev server 侧使用，
     // 不注入浏览器 bundle：代理负责带上 x-canvas-token。
     const env = loadEnv(mode, webDir, "");
-    const daemonTarget = env.CANVAS_DAEMON_URL || "http://127.0.0.1:17371";
-    const envToken = env.CANVAS_TOKEN || "";
+    const daemonTarget = process.env.CANVAS_DAEMON_URL || env.CANVAS_DAEMON_URL || "http://127.0.0.1:17371";
+    const envToken = process.env.CANVAS_TOKEN || env.CANVAS_TOKEN || "";
 
     return {
         base: process.env.VITE_BASE || "/",

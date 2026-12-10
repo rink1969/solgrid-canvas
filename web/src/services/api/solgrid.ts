@@ -19,18 +19,7 @@ export type SolgridRun = {
     outputs?: SolgridOutput[] | null;
 };
 
-async function request<T>(path: string, init?: { method?: string; body?: string }): Promise<T> {
-    const response = await fetch(`/api${path}`, {
-        method: init?.method,
-        body: init?.body,
-        headers: { "content-type": "application/json" },
-    });
-    if (!response.ok) {
-        const detail = await response.text().catch(() => "");
-        throw new Error(`daemon ${path} → ${response.status} ${detail}`.trim());
-    }
-    return (await response.json()) as T;
-}
+import { request } from "@/services/api/http";
 
 export type SolgridSchema = { type?: string; properties?: Record<string, SolgridSchema>; required?: string[]; enum?: unknown[]; items?: SolgridSchema };
 
@@ -47,12 +36,12 @@ export type SolgridToolDetail = {
 export type SolgridCatalog = { image: SolgridTool[]; video: SolgridTool[]; audio: SolgridTool[] };
 
 export async function listCatalog(refresh = false): Promise<SolgridCatalog> {
-    const data = await request<{ catalog: SolgridCatalog }>(`/tools/catalog${refresh ? "?refresh=1" : ""}`);
+    const data = await request<{ catalog: SolgridCatalog }>(`/catalog${refresh ? "?refresh=1" : ""}`);
     return data.catalog || { image: [], video: [], audio: [] };
 }
 
 export async function inspectTool(provider: string, endpoint: string): Promise<SolgridToolDetail> {
-    const data = await request<{ detail: SolgridToolDetail; skeleton?: unknown }>(`/tools/detail?provider=${encodeURIComponent(provider)}&endpoint=${encodeURIComponent(endpoint)}`);
+    const data = await request<{ detail: SolgridToolDetail; skeleton?: unknown }>(`/tools/inspect?provider=${encodeURIComponent(provider)}&endpoint=${encodeURIComponent(endpoint)}`);
     return { ...(data.detail || {}), skeleton: data.skeleton };
 }
 

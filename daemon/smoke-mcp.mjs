@@ -103,7 +103,7 @@ try {
     await waitHealth();
 
     // 准备一个画布 + 锚点节点
-    await fetch(`${BASE}/api/projects/mcpproj`, {
+    await fetch(`${BASE}/api/v1/projects/mcpproj`, {
         method: "PUT",
         headers,
         body: JSON.stringify({

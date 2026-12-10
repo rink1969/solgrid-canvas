@@ -52,35 +52,60 @@ CANVAS_TOKEN=<daemon.json 里的 token>
 
 `canvas.json` 是标准 **JSON Canvas 1.0**：节点用 `id/type/x/y/width/height/text/file`，连线用 `fromNode/toNode`；solgrid 的原始节点类型、标题、生成参数放在 `x-solgrid` 里。**Agent 与 Obsidian 都能直接读写这个文件。**
 
-## 接口（M0）
+## 接口（v1）
+
+所有业务接口统一在 `/api/v1` 下，旧 `/api/*` 返回 404。成功响应：
+
+```json
+{ "data": {}, "meta": {} }
+```
+
+失败响应：
+
+```json
+{ "error": { "code": "not_found", "message": "…", "details": {} } }
+```
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET | `/health` | 存活检查（免 token） |
-| GET | `/api/projects` | 项目列表（含完整文档） |
-| GET | `/api/projects/:id` | 单项目 |
-| POST | `/api/projects/:id/ops` | 增量 op（add_node / update_node / remove_nodes / add_edge / remove_edges / update_meta / move_nodes），带 `expectRev` |
-| GET | `/api/projects/:id/ops` | op 日志（最近 N 条） |
-| PUT | `/api/projects/:id` | 保存项目（body: `{project, expectRev?}`）；已有项目必须带 `expectRev` |
-| DELETE | `/api/projects/:id` | 删除项目目录 |
-| GET | `/api/events?client=<id>` | SSE：`project.updated` / `project.deleted` / `run.updated` |
-| POST | `/api/projects/:id/assets?mime=…` | 上传二进制，返回 `{assetId,file,bytes}` |
-| GET | `/api/projects/:id/assets/:file` | 读取资产（支持 Range） |
-| POST | `/api/projects/:id/assets/gc` | 清理孤儿资产；默认保留 7 天内文件 |
-| GET / PUT | `/api/settings` | 偏好设置；当前含 `agentAutoApprove`（PUT 仅画布 UI） |
-| GET | `/api/approvals` | pending 审批列表 |
-| POST | `/api/approvals/:id/decision` | 审批决策（仅画布 UI） |
-| GET | `/api/agent/permissions` | 当前 ACP 权限请求（前端轮询兜底） |
-| GET | `/api/tools?q=…` | `solgrid tools list -q` 结果（缓存 24h） |
-| GET | `/api/tools/detail?provider=&endpoint=` | `solgrid inspect` 契约（缓存 24h） |
-| POST | `/api/runs` | 入队生成：`{projectId,nodeId?,provider,endpoint,params}`；`params` 是画布语义（prompt/size/references/seconds/resolution…），`params.rawBody` 可直接给请求体 |
-| GET | `/api/runs?projectId=` | run 列表摘要（不含 body） |
-| GET | `/api/runs/:id` | 单个 run |
-| POST | `/api/runs/:id/cancel` | 取消（可 stop 则 stop 远端） |
-| POST | `/api/runs/:id/retry` | 用同样参数重新入队 |
-| DELETE | `/api/runs/:id` | 删除记录 |
+| GET | `/health` | 存活检查（免 token，不走包层） |
+| GET | `/api/v1/meta` | 版本、数据目录 |
+| GET | `/api/v1/projects` | 项目摘要列表（`?include=document` 取完整文档） |
+| GET | `/api/v1/projects/:id` | 单项目完整文档 |
+| PUT | `/api/v1/projects/:id` | 保存项目（body: `{project, expectRev?}`） |
+| DELETE | `/api/v1/projects/:id` | 删除项目目录 |
+| POST | `/api/v1/projects/:id/ops` | 增量 op，支持 `expectRev` / `idempotencyKey` |
+| GET | `/api/v1/projects/:id/ops` | op 日志 |
+| GET | `/api/v1/events?client=<id>` | SSE：`project.updated` / `project.deleted` / `run.updated` |
+| POST | `/api/v1/projects/:id/assets?mime=…` | 上传二进制 |
+| GET | `/api/v1/projects/:id/assets/:file` | 读取资产（支持 Range） |
+| POST | `/api/v1/projects/:id/assets/gc` | 清理孤儿资产 |
+| GET | `/api/v1/projects/:id/diagnostics/assets` | 资产完整性 |
+| GET | `/api/v1/projects/:id/diagnostics/layout` | 布局检查 |
+| GET/POST | `/api/v1/projects/:id/snapshots` | 快照列表/创建 |
+| POST | `/api/v1/projects/:id/snapshots/:snap/restore` | 回滚 |
+| DELETE | `/api/v1/projects/:id/snapshots/:snap` | 删除快照 |
+| GET/PUT | `/api/v1/settings` | 偏好设置 |
+| GET | `/api/v1/trash` | 回收站 |
+| POST | `/api/v1/trash/:trashId/restore` | 恢复 |
+| DELETE | `/api/v1/trash/:trashId` | 彻底删除 |
+| GET | `/api/v1/tools?q=…` | 工具搜索 |
+| GET | `/api/v1/catalog` | 完整工具目录 |
+| GET | `/api/v1/tools/inspect?provider=&endpoint=` | 工具 schema / skeleton |
+| POST | `/api/v1/runs` | 入队生成 |
+| GET | `/api/v1/runs?projectId=` | run 列表 |
+| GET | `/api/v1/runs/:id` | 单个 run |
+| POST | `/api/v1/runs/:id/cancel` | 取消 |
+| POST | `/api/v1/runs/:id/retry` | 重试 |
+| DELETE | `/api/v1/runs/:id` | 删除记录 |
+| GET/POST | `/api/v1/approvals` | 审批列表/创建 |
+| GET | `/api/v1/approvals/:id` | 审批详情 |
+| POST | `/api/v1/approvals/:id/decision` | 审批决策 |
+| POST | `/api/v1/video-edits` | 创建视频片段任务 |
+| GET | `/api/v1/video-edits/:id` | 查询 |
+| POST | `/api/v1/video-edits/:id/cancel` | 取消 |
 
-所有 `/api/*` 都需要 `x-canvas-token`。写入时 **`data:` / `blob:` 地址会被剥离**（画布文档只允许 `assetId` / `storageKey`），资产层在 M1 接管。`blob:` 只在创建它的标签页存活，写进文档就是死链。
+所有 `/api/v1/*` 都需要 `x-canvas-token`。写入时 **`data:` / `blob:` 地址会被剥离**（画布文档只允许 `storageKey`）。
 
 ## Agent 接入（MCP）
 
@@ -99,7 +124,7 @@ node bin/solgrid-canvas.mjs install --agent codex|claude|dsh
 - 画布文档里 `metadata.rawBody` 是 **JSON 字符串**（编辑器文本）；daemon 的 `params.rawBody` 是 **对象**。
 - `POST /api/runs` 接受对象或 JSON 字符串；非法 JSON / 非对象返回 400 `invalid_raw_body`。
 - rawBody 里的 `data:` URL 会落成项目资产；`asset:` 引用会经 `files upload` 转公网 URL 后再提交。
-- `GET /api/tools/detail` 额外返回 `skeleton`（按 body schema 生成），可直接改后作为 rawBody。
+- `GET /api/v1/tools/inspect` 额外返回 `skeleton`（按 body schema 生成），可直接改后作为 rawBody。
 
 ## 视频片段重生成
 
@@ -120,16 +145,16 @@ POST /api/video-edits/:id/cancel
 
 ```bash
 # 列表 / 新建 / 重命名 / 删除
-curl      /api/projects/:id/agent/conversations
-curl -XPOST /api/projects/:id/agent/conversations -d '{"title":"…"}'
-curl -XPATCH /api/projects/:id/agent/conversations/:cid -d '{"title":"…"}'
-curl -XDELETE /api/projects/:id/agent/conversations/:cid
+curl      /api/v1/projects/:id/agent/conversations
+curl -XPOST /api/v1/projects/:id/agent/conversations -d '{"title":"…"}'
+curl -XPATCH /api/v1/projects/:id/agent/conversations/:cid -d '{"title":"…"}'
+curl -XDELETE /api/v1/projects/:id/agent/conversations/:cid
 
 # 单个对话
-curl      /api/projects/:id/agent/conversations/:cid/transcript
-curl -XPOST /api/projects/:id/agent/conversations/:cid/prompt -d '{"text":"…"}'
-curl -XPOST /api/projects/:id/agent/conversations/:cid/cancel
-curl -XPOST /api/projects/:id/agent/conversations/:cid/model -d '{"configId":"model","value":"…"}'
+curl      /api/v1/projects/:id/agent/conversations/:cid/transcript
+curl -XPOST /api/v1/projects/:id/agent/conversations/:cid/messages -d '{"text":"…"}'
+curl -XPOST /api/v1/projects/:id/agent/conversations/:cid/cancel
+curl -XPOST /api/v1/projects/:id/agent/conversations/:cid/model -d '{"configId":"model","value":"…"}'
 curl -XPOST /api/agent/permissions/:id -d '{"allow":true}'
 ```
 

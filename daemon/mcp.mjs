@@ -50,7 +50,8 @@ async function ensureDaemon() {
 }
 
 async function api(pathname, init) {
-    const response = await fetch(`${BASE}${pathname}`, {
+    const apiPath = pathname.startsWith("/api/") ? `/api/v1${pathname.slice(4)}` : pathname;
+    const response = await fetch(`${BASE}${apiPath}`, {
         method: init?.method || "GET",
         body: init?.body,
         headers: {
@@ -61,13 +62,13 @@ async function api(pathname, init) {
     const text = await response.text();
     const data = text ? JSON.parse(text) : null;
     if (!response.ok) {
-        const message = data?.message || data?.error || `HTTP ${response.status}`;
+        const message = data?.error?.message || (typeof data?.error === "string" ? data.error : "") || `HTTP ${response.status}`;
         const error = new Error(message);
         error.status = response.status;
         error.data = data;
         throw error;
     }
-    return data;
+    return data?.data ?? data;
 }
 
 const MIME_BY_EXT = {
@@ -206,14 +207,15 @@ function resolveImportPath(projectId, filePath) {
 async function uploadFile(projectId, filePath) {
     const buffer = fs.readFileSync(filePath);
     const mime = MIME_BY_EXT[path.extname(filePath).toLowerCase()] || "application/octet-stream";
-    const response = await fetch(`${BASE}/api/projects/${projectId}/assets?mime=${encodeURIComponent(mime)}`, {
+    const response = await fetch(`${BASE}/api/v1/projects/${projectId}/assets?mime=${encodeURIComponent(mime)}`, {
         method: "POST",
         body: buffer,
         headers: { "content-type": mime, ...(token ? { "x-canvas-token": token } : {}) },
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data?.message || `上传失败：${response.status}`);
-    return { storageKey: `asset:${projectId}/${data.file}`, url: `/api/projects/${projectId}/assets/${data.file}`, bytes: data.bytes, mime };
+    const saved = data?.data ?? data;
+    return { storageKey: `asset:${projectId}/${saved.file}`, url: `/api/v1/projects/${projectId}/assets/${saved.file}`, bytes: saved.bytes, mime };
 }
 
 function pickNodeSummary(node) {
@@ -534,8 +536,8 @@ const HANDLERS = {
                 const result = await api(`/api/projects/${projectId}/ops`, { method: "POST", body: JSON.stringify({ ops, expectRev: currentRev, idempotencyKey, origin: "agent" }) });
                 return { ...result, retried };
             } catch (error) {
-                if (error.status !== 409 || error.data?.error !== "rev_conflict" || retried >= Math.max(0, Number(retryOnConflict) || 0)) throw error;
-                currentRev = error.data.rev;
+                if (error.status !== 409 || error.data?.error?.code !== "rev_conflict" || retried >= Math.max(0, Number(retryOnConflict) || 0)) throw error;
+                currentRev = error.data?.error?.details?.rev ?? error.data?.rev;
                 if (currentRev == null) throw error;
                 retried += 1;
             }
@@ -614,7 +616,7 @@ const HANDLERS = {
     },
 
     async canvas_inspect_tool({ provider, endpoint }) {
-        return api(`/api/tools/detail?provider=${encodeURIComponent(provider)}&endpoint=${encodeURIComponent(endpoint)}`);
+        return api(`/api/tools/inspect?provider=${encodeURIComponent(provider)}&endpoint=${encodeURIComponent(endpoint)}`);
     },
 
     async canvas_run_nodes({ projectId, nodeId, nodeIds, provider, endpoint, params, maxCostSpark }) {
@@ -706,7 +708,7 @@ async function handle(message) {
         reply(id, {
             protocolVersion: params?.protocolVersion || "2024-11-05",
             capabilities: { tools: { listChanged: false } },
-            serverInfo: { name: "solgrid-canvas", version: "0.3.6" },
+            serverInfo: { name: "solgrid-canvas", version: "0.4.0" },
         });
         return;
     }

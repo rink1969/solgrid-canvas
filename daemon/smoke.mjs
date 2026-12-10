@@ -19,13 +19,15 @@ child.stdout.on("data", (chunk) => process.stdout.write(`[daemon] ${chunk}`));
 child.stderr.on("data", (chunk) => process.stderr.write(`[daemon:err] ${chunk}`));
 
 const api = async (method, url, body, token = TOKEN, extraHeaders = {}) => {
-    const response = await fetch(`${BASE}${url}`, {
+    const apiPath = url.startsWith("/api/") ? `/api/v1${url.slice(4)}` : url;
+    const response = await fetch(`${BASE}${apiPath}`, {
         method,
         headers: { "content-type": "application/json", ...(token ? { "x-canvas-token": token } : {}), ...extraHeaders },
         body: body ? JSON.stringify(body) : undefined,
     });
     const text = await response.text();
-    return { status: response.status, json: text ? JSON.parse(text) : null };
+    const payload = text ? JSON.parse(text) : null;
+    return { status: response.status, json: response.ok && payload && "data" in payload ? payload.data : payload };
 };
 
 const browserHeaders = { "x-canvas-client": "web" };
@@ -83,7 +85,7 @@ try {
     check("blob URL 被剥离且保留 storageKey", !JSON.stringify(diskCanvas).includes("blob:") && diskCanvas.nodes[2]?.["x-solgrid"]?.metadata?.storageKey === "image:abc", JSON.stringify(diskCanvas.nodes[2]));
     check("文本节点带 text 字段", diskCanvas.nodes[0]?.text === "一只猫");
 
-    const list = await api("GET", "/api/projects");
+    const list = await api("GET", "/api/projects?include=document");
     check("列表返回 1 个项目", list.json?.projects?.length === 1);
     check("读回节点完整", list.json.projects[0].nodes.length === 3 && list.json.projects[0].connections.length === 1);
     check("读回 rev", list.json.projects[0].rev === 1);
@@ -114,21 +116,21 @@ try {
     check("op 连线落库", afterOps.json.project.connections.length === 2);
 
     const conflict = await api("POST", "/api/projects/smoke1/ops", { ops: [{ type: "update_meta", patch: { title: "冲突" } }], expectRev: 999 });
-    check("expectRev 不匹配返回冲突", conflict.status === 409 && conflict.json.error === "rev_conflict", JSON.stringify(conflict.json));
+    check("expectRev 不匹配返回冲突", conflict.status === 409 && conflict.json.error?.code === "rev_conflict", JSON.stringify(conflict.json));
 
     const opLog = await api("GET", "/api/projects/smoke1/ops");
     check("op 日志可查", opLog.json.ops?.length === 4 && opLog.json.ops[0].origin === "agent", JSON.stringify(opLog.json).slice(0, 200));
 
     const badOp = await api("POST", "/api/projects/smoke1/ops", { ops: [{ type: "unknown_op" }] });
-    check("未知 op 被拒", badOp.status === 400 && badOp.json.error === "invalid_op");
+    check("未知 op 被拒", badOp.status === 400 && badOp.json.error?.code === "invalid_op");
 
     // 写错字段名必须报错，而不是静默无效
     const unknownPatch = await api("POST", "/api/projects/smoke1/ops", { ops: [{ type: "update_node", id: "n1", patch: { w: 560 } }] });
-    check("update_node 未知字段被拒", unknownPatch.status === 400 && /未知字段/.test(unknownPatch.json.message || ""), JSON.stringify(unknownPatch.json).slice(0, 160));
+    check("update_node 未知字段被拒", unknownPatch.status === 400 && /未知字段/.test(unknownPatch.json.error?.message || ""), JSON.stringify(unknownPatch.json).slice(0, 160));
     const metaTitle = await api("POST", "/api/projects/smoke1/ops", { ops: [{ type: "update_node", id: "n1", patch: { metadata: { title: "错位置" } } }] });
-    check("metadata.title 被拒并提示顶层 title", metaTitle.status === 400 && /patch\.title/.test(metaTitle.json.message || ""), JSON.stringify(metaTitle.json).slice(0, 160));
+    check("metadata.title 被拒并提示顶层 title", metaTitle.status === 400 && /patch\.title/.test(metaTitle.json.error?.message || ""), JSON.stringify(metaTitle.json).slice(0, 160));
     const badMeta = await api("POST", "/api/projects/smoke1/ops", { ops: [{ type: "update_meta", patch: { bogusFlag: true } }] });
-    check("update_meta 未知字段被拒", badMeta.status === 400 && /未知字段/.test(badMeta.json.message || ""), JSON.stringify(badMeta.json).slice(0, 160));
+    check("update_meta 未知字段被拒", badMeta.status === 400 && /未知字段/.test(badMeta.json.error?.message || ""), JSON.stringify(badMeta.json).slice(0, 160));
 
     // 历史脚本兼容：顶层 text 映射到 metadata.content，且 metadata 浅合并不丢字段
     const legacyAdd = await api("POST", "/api/projects/smoke1/ops", { ops: [{ type: "add_node", node: { id: "legacy", type: "text", title: "legacy", position: { x: 0, y: 0 }, width: 120, height: 120, text: "历史正文", metadata: { content: "旧内容", status: "success" } } }] });
@@ -153,7 +155,7 @@ try {
     const afterViewportOnly = (await api("GET", "/api/projects/smoke1")).json.project;
     check("viewport-only 不推进 rev", viewportOnly.status === 200 && viewportOnly.json?.changed === false && afterViewportOnly.rev === beforeViewportOnly.rev && afterViewportOnly.viewport?.k === 1.2 && afterViewportOnly.updatedAt === beforeViewportOnly.updatedAt, JSON.stringify({ res: viewportOnly.json, rev: afterViewportOnly.rev, updatedAt: afterViewportOnly.updatedAt, before: beforeViewportOnly.updatedAt }));
     const staleRev = await api("POST", "/api/projects/smoke1/ops", { expectRev: 1, ops: [{ type: "update_meta", patch: { title: "旧 rev" } }] });
-    check("rev 冲突返回 changedScope", staleRev.status === 409 && staleRev.json?.changedScope === "document", JSON.stringify(staleRev.json));
+    check("rev 冲突返回 changedScope", staleRev.status === 409 && staleRev.json?.error?.details?.changedScope === "document", JSON.stringify(staleRev.json));
 
     // 组框跟随成员：成员移动后组框按 24/52 内边距重算
     const groupSetup = await api("POST", "/api/projects/smoke1/ops", { ops: [
@@ -173,22 +175,23 @@ try {
     // ---- 资产：上传 / 去重 / 读取 / Range ----
     const png = Buffer.from("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000a49444154789c63600000020001e621bc330000000049454e44ae426082", "hex");
     const uploadAsset = async (buffer, mime) => {
-        const response = await fetch(`${BASE}/api/projects/smoke1/assets?mime=${encodeURIComponent(mime)}`, {
+        const response = await fetch(`${BASE}/api/v1/projects/smoke1/assets?mime=${encodeURIComponent(mime)}`, {
             method: "POST",
             headers: { "x-canvas-token": TOKEN, "content-type": mime },
             body: buffer,
         });
-        return { status: response.status, json: await response.json() };
+        const payload = await response.json();
+        return { status: response.status, json: response.ok ? payload.data : payload };
     };
     const first = await uploadAsset(png, "image/png");
     check("资产上传", first.status === 200 && /^[a-f0-9]{64}\.png$/.test(first.json.file), JSON.stringify(first.json));
     const second = await uploadAsset(png, "image/png");
     check("同内容去重", first.json.file === second.json.file);
     check("assets 目录有文件", fs.existsSync(path.join(HOME, "projects", "smoke1", "assets", first.json.file)));
-    const assetResponse = await fetch(`${BASE}/api/projects/smoke1/assets/${first.json.file}`, { headers: { "x-canvas-token": TOKEN } });
+    const assetResponse = await fetch(`${BASE}/api/v1/projects/smoke1/assets/${first.json.file}`, { headers: { "x-canvas-token": TOKEN } });
     const assetBytes = Buffer.from(await assetResponse.arrayBuffer());
     check("资产读取", assetResponse.status === 200 && assetBytes.equals(png));
-    const rangeResponse = await fetch(`${BASE}/api/projects/smoke1/assets/${first.json.file}`, { headers: { "x-canvas-token": TOKEN, range: "bytes=0-7" } });
+    const rangeResponse = await fetch(`${BASE}/api/v1/projects/smoke1/assets/${first.json.file}`, { headers: { "x-canvas-token": TOKEN, range: "bytes=0-7" } });
     check("Range 请求", rangeResponse.status === 206 && (rangeResponse.headers.get("content-range") || "").startsWith("bytes 0-7/"));
 
     const orphanPath = path.join(HOME, "projects", "smoke1", "assets", first.json.file);
@@ -216,10 +219,10 @@ try {
     check("同一 idempotencyKey 只生效一次", idem.status === 200 && idemReplay.status === 200 && idemReplay.json?.deduped === true && idemReplay.json?.rev === idem.json?.rev, JSON.stringify({ idem: idem.json, replay: idemReplay.json }));
     // 失败定位：第二个 op 非法时返回 failedOpIndex
     const badOps = await api("POST", "/api/projects/smoke1/ops", { ops: [{ type: "update_meta", patch: { title: "合法" } }, { type: "no_such_op" }] });
-    check("失败 op 返回 failedOpIndex", badOps.status === 400 && badOps.json?.failedOpIndex === 1, JSON.stringify(badOps.json));
-    const layoutCheck = await api("GET", "/api/projects/smoke1/layout-check");
+    check("失败 op 返回 failedOpIndex", badOps.status === 400 && badOps.json?.error?.details?.failedOpIndex === 1, JSON.stringify(badOps.json));
+    const layoutCheck = await api("GET", "/api/projects/smoke1/diagnostics/layout");
     check("布局检查接口返回问题列表", layoutCheck.status === 200 && typeof layoutCheck.json?.total === "number" && Array.isArray(layoutCheck.json?.issues));
-    const integrity = await api("GET", "/api/projects/smoke1/assets/integrity");
+    const integrity = await api("GET", "/api/projects/smoke1/diagnostics/assets");
     check("资产完整性接口", integrity.status === 200 && typeof integrity.json?.total === "number" && Array.isArray(integrity.json?.missing), JSON.stringify(integrity.json).slice(0, 200));
     const removed = await api("DELETE", "/api/projects/smoke1");
     check("删除项目进入回收站", removed.status === 200 && Boolean(removed.json?.trashId) && !fs.existsSync(path.join(HOME, "projects", "smoke1")));

@@ -32,18 +32,7 @@ export type AgentConversation = {
     configOptions?: AgentConfigOption[];
 };
 
-async function request<T>(pathname: string, init?: { method?: string; body?: string }): Promise<T> {
-    const response = await fetch(`/api${pathname}`, {
-        method: init?.method,
-        body: init?.body,
-        headers: { "content-type": "application/json" },
-    });
-    if (!response.ok) {
-        const detail = await response.text().catch(() => "");
-        throw new Error(`daemon ${pathname} → ${response.status} ${detail}`.trim());
-    }
-    return (await response.json()) as T;
-}
+import { request } from "@/services/api/http";
 
 export function getAgentStatus() {
     return request<{ available: boolean; adapter: string | null; sessions: Array<{ projectId: string; conversationId: string; sessionId: string; running: boolean; configOptions: AgentConfigOption[] }> }>("/agent/status");
@@ -77,7 +66,7 @@ export function getAgentTranscript(projectId: string, conversationId: string) {
 }
 
 export function sendAgentPrompt(projectId: string, conversationId: string, text: string) {
-    return request<{ ok: boolean }>(`/projects/${projectId}/agent/conversations/${conversationId}/prompt`, { method: "POST", body: JSON.stringify({ text }) });
+    return request<{ ok: boolean }>(`/projects/${projectId}/agent/conversations/${conversationId}/messages`, { method: "POST", body: JSON.stringify({ text }) });
 }
 
 export function cancelAgentPrompt(projectId: string, conversationId: string) {

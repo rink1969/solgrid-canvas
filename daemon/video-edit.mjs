@@ -237,7 +237,7 @@ export function createVideoEditManager({ runStore, engine, gateway, store, proje
             const buffer = fs.readFileSync(outFile);
             const asset = saveAssetFromBuffer(buffer, projectsDir, job.projectId, "video/mp4");
             const storageKey = `asset:${job.projectId}/${asset.file}`;
-            const content = `/api/projects/${job.projectId}/assets/${asset.file}`;
+            const content = `/api/v1/projects/${job.projectId}/assets/${asset.file}`;
             const segmentEdit = { sourceNodeId: source.id, start, end, prompt: job.prompt, mode: job.mode, resolution: job.resolution, runId: job.runId || null, createdAt: new Date().toISOString() };
 
             let resultNodeId = source.id;

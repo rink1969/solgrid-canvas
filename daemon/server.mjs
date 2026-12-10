@@ -19,7 +19,7 @@ import { estimateSpark, findCatalogPrice } from "./cost.mjs";
 import { createGateway } from "./gateway.mjs";
 import { createRunEngine } from "./runs.mjs";
 
-const VERSION = "0.3.6";
+const VERSION = "0.4.0";
 const CATALOG_TTL_MS = 24 * 60 * 60 * 1000;
 const TOOLS_QUERY_TTL_MS = 24 * 60 * 60 * 1000;
 const TOOL_DETAIL_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -98,10 +98,32 @@ function log(...args) {
     console.log(`[daemon ${new Date().toISOString().slice(11, 19)}]`, ...args.map((item) => (typeof item === "string" ? item.replace(/data:[^,]{0,80},[^\s"']*/g, "data:<redacted>") : item)));
 }
 
-function sendJson(res, status, value) {
+function sendRawJson(res, status, value) {
     const body = JSON.stringify(value);
     res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
     res.end(body);
+}
+
+function errorPayload(status, value) {
+    const raw = value?.error;
+    if (raw && typeof raw === "object") {
+        const { error, ...rest } = value;
+        return { code: error.code || (status === 404 ? "not_found" : "error"), message: error.message || value.message || error.code || "daemon error", details: error.details ?? (Object.keys(rest).length ? rest : undefined) };
+    }
+    const { error, message, ...rest } = value || {};
+    return {
+        code: typeof error === "string" ? error : status === 404 ? "not_found" : "error",
+        message: message || (typeof error === "string" ? error : "daemon error"),
+        details: Object.keys(rest).length ? rest : undefined,
+    };
+}
+
+function sendJson(res, status, value, options = {}) {
+    if (options.envelope === false) return sendRawJson(res, status, value);
+    if (status >= 400 || (value && typeof value === "object" && "error" in value)) {
+        return sendRawJson(res, status, { error: errorPayload(status, value) });
+    }
+    return sendRawJson(res, status, options.meta ? { data: value ?? null, meta: options.meta } : { data: value ?? null });
 }
 
 function readBody(req) {
@@ -234,7 +256,7 @@ const videoEdits = createVideoEditManager({ runStore, engine, gateway, store, pr
 // ---- 路由 ----
 async function handle(req, res) {
     const url = new URL(req.url, `http://${HOST}`);
-    const pathname = url.pathname;
+    let pathname = url.pathname;
 
     if (req.method === "OPTIONS") {
         applyCors(req, res);
@@ -255,7 +277,7 @@ async function handle(req, res) {
         } catch {
             /* 忽略 */
         }
-        sendJson(res, 200, { ok: true, version: VERSION, root: ROOT, pid: process.pid, uptimeSeconds: Math.round(process.uptime()), projects: projectCount, trash: trashCount });
+        sendJson(res, 200, { ok: true, version: VERSION, root: ROOT, pid: process.pid, uptimeSeconds: Math.round(process.uptime()), projects: projectCount, trash: trashCount }, { envelope: false });
         return;
     }
 
@@ -268,6 +290,12 @@ async function handle(req, res) {
         sendJson(res, 401, { error: "unauthorized", hint: "缺少或错误的 x-canvas-token（见 ~/.solgrid-canvas/daemon.json）" });
         return;
     }
+    // v1 是唯一对外 API；内部继续使用原有 /api 路径匹配，避免重复实现。
+    if (pathname.startsWith("/api/") && !pathname.startsWith("/api/v1/")) {
+        sendJson(res, 404, { error: "not_found", message: "API 路径需要 /api/v1 前缀" });
+        return;
+    }
+    if (pathname.startsWith("/api/v1/")) pathname = `/api${pathname.slice("/api/v1".length)}`;
 
     if (pathname === "/api/meta" && req.method === "GET") {
         return sendJson(res, 200, { root: ROOT, projectsDir: store.projectsDir, version: VERSION });
@@ -291,10 +319,21 @@ async function handle(req, res) {
         return sendJson(res, 200, { settings: { agentAutoApprove: body.agentAutoApprove } });
     }
 
-    // 项目列表（M0 直接返回完整文档：文档不含二进制，通常只有几十 KB）
+    // 项目列表：默认摘要；前端同步需要完整文档时显式 include=document
     if (pathname === "/api/projects" && req.method === "GET") {
-        sendJson(res, 200, { projects: store.listProjects() });
-        return;
+        const includeDocument = url.searchParams.get("include") === "document";
+        const projects = store.listProjects();
+        if (includeDocument) return sendJson(res, 200, { projects });
+        return sendJson(res, 200, {
+            projects: projects.map(({ id, title, createdAt, updatedAt, rev, nodes }) => ({
+                id,
+                title,
+                createdAt,
+                updatedAt,
+                rev,
+                nodeCount: nodes.length,
+            })),
+        }, { meta: { total: projects.length } });
     }
 
     // SSE：文档变更广播给其他标签页 / 其他客户端
@@ -350,7 +389,7 @@ async function handle(req, res) {
     }
 
     // 平台模型目录：solgrid tools categories + list，按类别归到图片/视频/音频，缓存 24h（?refresh=1 强制刷新）
-    if (pathname === "/api/tools/catalog" && req.method === "GET") {
+    if (pathname === "/api/catalog" && req.method === "GET") {
         const key = "catalog:v3";
         const force = url.searchParams.get("refresh") === "1";
         if (!force) {
@@ -408,7 +447,7 @@ async function handle(req, res) {
         }
     }
 
-    if (pathname === "/api/tools/detail" && req.method === "GET") {
+    if (pathname === "/api/tools/inspect" && req.method === "GET") {
         const provider = String(url.searchParams.get("provider") || "").trim();
         const endpoint = String(url.searchParams.get("endpoint") || "").trim();
         if (!provider || !endpoint) return sendJson(res, 400, { error: "missing_provider_or_endpoint" });
@@ -505,7 +544,7 @@ async function handle(req, res) {
         return sendJson(res, 405, { error: "method_not_allowed" });
     }
 
-    const conversationAction = pathname.match(/^\/api\/projects\/([A-Za-z0-9_-]{1,64})\/agent\/conversations\/([A-Za-z0-9-]{1,64})\/(transcript|prompt|cancel|model|prepare)$/);
+    const conversationAction = pathname.match(/^\/api\/projects\/([A-Za-z0-9_-]{1,64})\/agent\/conversations\/([A-Za-z0-9-]{1,64})\/(transcript|messages|cancel|model|prepare)$/);
     if (conversationAction) {
         const [projectId, conversationId, action] = [conversationAction[1], conversationAction[2], conversationAction[3]];
         if (!store.readProject(projectId)) return sendJson(res, 404, { error: "not_found" });
@@ -521,7 +560,7 @@ async function handle(req, res) {
                 return sendJson(res, 502, { error: "agent_unavailable", message: error.message });
             }
         }
-        if (action === "prompt" && req.method === "POST") {
+        if (action === "messages" && req.method === "POST") {
             let body;
             try {
                 body = JSON.parse(await readBody(req));
@@ -851,7 +890,7 @@ async function handle(req, res) {
         return sendJson(res, 200, { ok: true, viewport });
     }
 
-    const assetIntegrity = pathname.match(/^\/api\/projects\/([A-Za-z0-9_-]{1,64})\/assets\/integrity$/);
+    const assetIntegrity = pathname.match(/^\/api\/projects\/([A-Za-z0-9_-]{1,64})\/diagnostics\/assets$/);
     if (assetIntegrity && req.method === "GET") {
         const result = store.checkAssets(assetIntegrity[1]);
         if (!result) return sendJson(res, 404, { error: "not_found" });
@@ -859,7 +898,7 @@ async function handle(req, res) {
     }
 
     // ---- 布局校验（画布 UI 与 Agent 共用同一套规则）----
-    const layoutCheck = pathname.match(/^\/api\/projects\/([A-Za-z0-9_-]{1,64})\/layout-check$/);
+    const layoutCheck = pathname.match(/^\/api\/projects\/([A-Za-z0-9_-]{1,64})\/diagnostics\/layout$/);
     if (layoutCheck && req.method === "GET") {
         const project = store.readProject(layoutCheck[1]);
         if (!project) return sendJson(res, 404, { error: "not_found" });

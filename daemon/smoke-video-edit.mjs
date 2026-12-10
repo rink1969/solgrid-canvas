@@ -1,14 +1,22 @@
 // 视频片段重生成冒烟：真实 ffmpeg 裁剪/拼接，生成阶段用 fake 模式，不花钱。
 import { spawn } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+
+if (spawnSync("ffmpeg", ["-version"]).status !== 0) {
+    console.log("skip: 未安装 ffmpeg");
+    process.exit(0);
+}
 
 const here = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"));
 const PORT = 17395;
 const TOKEN = "smoke-video-edit";
 const HOME = fs.mkdtempSync(path.join(os.tmpdir(), "solgrid-canvas-video-"));
 const BASE = `http://127.0.0.1:${PORT}`;
+import { installV1FetchShim } from "./test/v1-fetch-shim.mjs";
+installV1FetchShim(BASE);
 const headers = { "content-type": "application/json", "x-canvas-token": TOKEN };
 const PROJECT = "videoproj";
 

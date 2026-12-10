@@ -9,6 +9,8 @@ const PORT = 17394;
 const TOKEN = "smoke-acp";
 const HOME = fs.mkdtempSync(path.join(os.tmpdir(), "solgrid-canvas-acp-"));
 const BASE = `http://127.0.0.1:${PORT}`;
+import { installV1FetchShim } from "./test/v1-fetch-shim.mjs";
+installV1FetchShim(BASE);
 const headers = { "content-type": "application/json", "x-canvas-token": TOKEN };
 const PROJECT = "acpproj";
 

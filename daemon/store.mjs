@@ -97,6 +97,17 @@ function connectionToEdge(connection) {
     return { id: connection.id, fromNode: connection.fromNodeId, toNode: connection.toNodeId };
 }
 
+function normalizeApiUrls(value) {
+    if (typeof value === "string") return value.split("/api/projects/").join("/api/v1/projects/");
+    if (Array.isArray(value)) return value.map(normalizeApiUrls);
+    if (value && typeof value === "object") {
+        const next = {};
+        for (const [key, item] of Object.entries(value)) next[key] = normalizeApiUrls(item);
+        return next;
+    }
+    return value;
+}
+
 function fromJsonCanvasNode(raw) {
     const ext = raw["x-solgrid"] || {};
     return {
@@ -106,7 +117,7 @@ function fromJsonCanvasNode(raw) {
         position: { x: raw.x ?? 0, y: raw.y ?? 0 },
         width: raw.width ?? 320,
         height: raw.height ?? 240,
-        metadata: ext.metadata || {},
+        metadata: normalizeApiUrls(ext.metadata || {}),
     };
 }
 
@@ -226,8 +237,8 @@ export function createStore(root) {
         ensureDir(path.join(dir, "assets"));
         const previous = readProject(id);
         const counter = { n: 0 };
-        const nodes = stripDataUrls(Array.isArray(input.nodes) ? input.nodes : [], counter);
-        const chatSessions = stripDataUrls(Array.isArray(input.chatSessions) ? input.chatSessions : [], counter);
+        const nodes = normalizeApiUrls(stripDataUrls(Array.isArray(input.nodes) ? input.nodes : [], counter));
+        const chatSessions = normalizeApiUrls(stripDataUrls(Array.isArray(input.chatSessions) ? input.chatSessions : [], counter));
         const now = new Date().toISOString();
         const title = String(input.title || "未命名画布");
         const backgroundMode = input.backgroundMode || "lines";

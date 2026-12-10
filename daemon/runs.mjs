@@ -260,7 +260,7 @@ export function createRunEngine({ store, gateway, projectsDir, bodyDir, broadcas
             outputs.push({
                 index,
                 storageKey: `asset:${run.projectId}/${saved.file}`,
-                url: `/api/projects/${run.projectId}/assets/${saved.file}`,
+                url: `/api/v1/projects/${run.projectId}/assets/${saved.file}`,
                 file: saved.file,
                 mime: saved.mime,
                 bytes: saved.bytes,

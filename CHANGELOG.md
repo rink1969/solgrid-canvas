@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## 0.4.0 - 2026-12-10
+
++ [调整] daemon HTTP API 统一到 `/api/v1`：成功返回 `{data,meta?}`，失败返回结构化 `{error:{code,message,details}}`；移除旧 `/api/*` 路径。
+
++ [调整] 项目列表默认返回摘要（`?include=document` 取完整文档）；工具目录收敛为 `/catalog`、`/tools/inspect`；布局/资产诊断迁到 `/diagnostics/*`。
+
++ [调整] Agent 发送消息接口改为 `conversations/:id/messages`。
+
++ [新增] Chrome CDP E2E：独立临时 daemon/Vite 画布、真实图片生成、项目摘要/详情、ops 分组、资产与诊断、浏览器渲染，支持 `npm run e2e`。
+
 ## 0.3.6 - 2026-12-10
 
 + [修复] 图片尺寸误显示为 1024×1024：`readImageMeta` 加载失败/超时不再兜底 1024；生成结果优先使用 daemon 写入的尺寸；daemon 读取项目时按资产文件头自动修复已有的 1024 元数据。
