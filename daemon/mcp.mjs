@@ -706,7 +706,7 @@ async function handle(message) {
         reply(id, {
             protocolVersion: params?.protocolVersion || "2024-11-05",
             capabilities: { tools: { listChanged: false } },
-            serverInfo: { name: "solgrid-canvas", version: "0.3.5" },
+            serverInfo: { name: "solgrid-canvas", version: "0.3.6" },
         });
         return;
     }
